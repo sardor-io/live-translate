@@ -22,11 +22,16 @@ def kut(shart, t=8):
         if shart(): return time.time() - t0
         time.sleep(0.03)
     return None
+def tinch():      # ketma-ket 5 surat bir xil bo'lguncha: oyna ochilish animatsiyasi tugasin
+    eski, n, t0 = shot(), 0, time.time()
+    while n < 5 and time.time() - t0 < 10:
+        time.sleep(.1); y = shot(); n = n + 1 if (y == eski).all() else 0; eski = y
+    return eski
 def reqs(): return (T / "log").read_text().count("REQUEST")
 def save(n): Image.fromarray(shot().astype(np.uint8)).save(T / f"{n}.png")
 kut(lambda: (shot()[60:100, 420:1200] < 80).any())   # sahifa chizilguncha
-time.sleep(.5); A = shot(); save("0_asl")
-cmd("scroll 1000"); time.sleep(.4); B = shot(); cmd("scroll 0"); time.sleep(.4)
+A = tinch(); save("0_asl")
+cmd("scroll 1000"); time.sleep(.3); B = tinch(); cmd("scroll 0"); time.sleep(.3); ok("asos suratlar to'g'ri", (tinch() == A).all() and not (A == B).all())
 app = subprocess.Popen(APP, stdout=open(T / "app.log", "w"), stderr=subprocess.STDOUT)
 d = kut(lambda: bor(A)); ok("yoqilgach tarjima chiqdi", d is not None and d < 3, f"{d and round(d, 2)} s"); time.sleep(.3); save("1_oddiy")
 time.sleep(2.5); ok("overlay o'zini qayta o'qimadi", reqs() == 1, f"so'rovlar={reqs()}")
@@ -46,6 +51,12 @@ C = A[:1000, :1380]; chap = lambda: np.abs(shot()[:1000, :1380] - C).max(axis=2)
 cmd("video 1"); time.sleep(1); d = kut(chap, 10); ok("video boshlangach tarjima qaytdi", d is not None, f"{d and round(d + 1, 1)} s"); time.sleep(.5)
 v = sum(chap() for _ in range(20) if not time.sleep(.1))
 ok("video yonida tarjima barqaror", v == 20, f"{v}/20")
+cmd("video 0"); sys.path.insert(0, str(ROOT)); from tarjimon import config; import socket
+c = config.yukla(); c.xizmatlar = [{"tur": "mymemory", "yoqilgan": True}]; config.saqla(c); save("4_oldin"); eski = shot()
+with socket.socket(socket.AF_UNIX) as k: k.connect(os.environ["XDG_RUNTIME_DIR"] + "/ekran-tarjima.sock"); k.sendall(b"yangila")
+d = kut(lambda: not bor(A), 3); d2 = kut(lambda: bor(A), 8); time.sleep(.3); save("5_yangi")
+ok("saqlangan sozlamaga yoqiq holda o'tdi", None not in (d, d2) and np.abs(shot()[:1000, :1380] - eski[:1000, :1380]).mean() > .3, f"{d2 and round(d + d2, 1)} s")
+c.xizmatlar = config.Config().xizmatlar; config.saqla(c)
 t = time.time(); subprocess.run(APP)
 try: app.wait(4)
 except subprocess.TimeoutExpired: app.kill()

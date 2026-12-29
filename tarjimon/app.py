@@ -26,10 +26,11 @@ KATAK = 12           # taqqoslash katagi, piksel
 
 
 def kichik(img):
-    """Taqqoslash uchun har KATAK-chi pikselning yorqinligi emas, katak o'rtachasi."""
-    g = img[:, :, 1]
-    h, w = g.shape[0] // KATAK * KATAK, g.shape[1] // KATAK * KATAK
-    g = g[:h:3, :w:3]   # tezlik uchun siyraklashtirilgan
+    """Taqqoslash uchun: har katakning o'rtacha rangi."""
+    h, w = img.shape[0] // KATAK * KATAK, img.shape[1] // KATAK * KATAK
+    g = img[:h:3, :w:3].astype(np.uint16)       # tezlik uchun siyraklashtirilgan
+    # kanallar vazni har xil: faqat rangi o'zgargan joy ham sezilsin
+    g = (g[:, :, 0] * 2 + g[:, :, 1] * 3 + g[:, :, 2]) / 6
     n = KATAK // 3
     return g.reshape(h // KATAK, n, w // KATAK, n).mean(axis=(1, 3), dtype=np.float32)
 
@@ -38,6 +39,17 @@ def ozgargan(a, b):
     if a is None or a.shape != b.shape:
         return np.ones(b.shape, bool)
     return np.abs(a - b) > 6
+
+
+def kengaytir(m):
+    """Niqobni har tomonga bir katak kengaytirish (video chetlari uchun)."""
+    k = m.copy()
+    k[1:] |= m[:-1]
+    k[:-1] |= m[1:]
+    n = k.copy()
+    n[:, 1:] |= k[:, :-1]
+    n[:, :-1] |= k[:, 1:]
+    return n
 
 
 def blok_ozgardi(farq, quti):
@@ -107,6 +119,10 @@ class Boshqaruv(QObject):
             m = kichik(img)
             hozir = time.monotonic()
             farq = ozgargan(eski, m)
+            if eski is None or oxirgi_ozg.shape != farq.shape:
+                oxirgi_ozg = np.full(farq.shape, -1e9)
+            else:
+                oxirgi_ozg[farq] = hozir
             # doim o'zgarib turadigan joy (video, animatsiya) 2 s dan keyin hisobga olinmaydi
             if eski is None or titroq.shape != farq.shape:
                 titroq = np.zeros(farq.shape, np.float32)   # birinchi surat: taqqoslash yo'q
@@ -118,7 +134,9 @@ class Boshqaruv(QObject):
                 tinch = hozir if eski is not None else max(self.oxirgi + self.cfg.kutish - 0.25,
                                                            hozir - self.cfg.kutish + 0.12)
             elif hozir - tinch >= self.cfg.kutish - 0.02 or hozir - boshi > 6:
-                return img, ekran, m, v, titroq >= 0.3
+                # tinchigan sahifada oxirgi paytda o'zgargan joy qolmaydi, videoda qoladi
+                video = (titroq >= 0.3) | (oxirgi_ozg > hozir - self.cfg.kutish * 0.9)
+                return img, ekran, m, v, kengaytir(video)
             eski = m
             self.tugadi.wait(0.12)
         return None
