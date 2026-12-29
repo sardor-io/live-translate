@@ -182,7 +182,7 @@ def yozuvlar(g):
             faol.append(qator[-1])
     out = []
     for x1, y1, x2, y2 in qator:
-        if y2 - y1 >= 6 and x2 - x1 >= 8 and 0.06 < m[y1:y2, x1:x2].mean() < 0.7:
+        if y2 - y1 >= 6 and x2 - x1 >= 12 and 0.06 < m[y1:y2, x1:x2].mean() < 0.7:
             out.append((x1, y1, x2, y2))
     return out
 

@@ -159,6 +159,7 @@ class Boshqaruv(QObject):
     def _tinch(self):
         """Ekran cfg.kutish soniya o'zgarmasa: (surat, ekran nomi, kichik, versiya, video joylari)."""
         eski, tinch, boshi, titroq = None, time.monotonic(), time.monotonic(), None
+        oqildi = None
         while self.faol and not self.tugadi.is_set():
             qoldi = self.oxirgi + self.cfg.kutish - time.monotonic()
             if qoldi > 0:
@@ -192,9 +193,16 @@ class Boshqaruv(QObject):
                 # tinchigan sahifada oxirgi paytda o'zgargan joy qolmaydi, videoda qoladi
                 video = (titroq >= 0.3) | (oxirgi_ozg > hozir - self.cfg.kutish * 0.9)
                 return img, ekran, m, v, kengaytir(video)
+            elif oqildi != v and hozir - self.oxirgi > 0.2:
+                # kutish vaqti bekor ketmasin: qatorlar oldindan o'qilib, xotirada turadi
+                oqildi = v
+                self._oqi(img)
             eski = m
             self.tugadi.wait(0.12)
         return None
+
+    def _oqi(self, img, qism=False):
+        return ocr.oqi(img, self.cfg.ocr_tillar, self.cfg.til, self.cfg.ocr_masshtab, qism)
 
     def _aylana(self):
         t = self._tinch()
@@ -209,7 +217,7 @@ class Boshqaruv(QObject):
                 ranglash(img, b)
         else:
             self.holat.emit("Matn o'qilmoqda...", "ish")
-            bloklar = ocr.oqi(img, self.cfg.ocr_tillar, self.cfg.til, self.cfg.ocr_masshtab)
+            bloklar = self._oqi(img)
             for b in bloklar:
                 b.iz = parcha(img, b.quti)
             self.eski = (bloklar, asos, ekran)
@@ -345,7 +353,7 @@ class Boshqaruv(QObject):
         qism = img[y1:y2, x1:x2]
         t0 = time.monotonic()
         out = []
-        for b in ocr.oqi(qism, self.cfg.ocr_tillar, self.cfg.til, self.cfg.ocr_masshtab, True):
+        for b in self._oqi(qism, True):
             b.iz = parcha(qism, b.quti)
             b.sur(x1, y1)
             if not any(kesishadi(b.quti, o.quti) for o in ochiq):

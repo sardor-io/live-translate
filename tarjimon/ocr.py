@@ -1,5 +1,6 @@
 """Suratdan matn bloklarini (abzatslarni) joylashuvi va ranglari bilan ajratish."""
 import os
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
@@ -12,6 +13,7 @@ from . import belgi, filtr
 SOZ_CONF = 50
 SHOVQIN = 15
 BOLAK = max(1, min(4, (os.cpu_count() or 2) // 2))   # parallel tesseract jarayonlari
+KESH = 4000                                          # eslab qolinadigan qatorlar
 SHUBHALI = 75                                        # so'z ishonchi bundan past bo'lsa qayta o'qiladi
 QOLGAN = 60                                          # qayta o'qiladigan qatorlar chegarasi
 QATOR_CHEGARA = 400                                  # fotosuratda soxta qatorlar ko'payib ketmasin
@@ -49,8 +51,7 @@ class Blok:
     def sur(self, dx, dy):
         """Qism suratdagi joyni to'liq ekran koordinatalariga o'tkazish."""
         self.qatorlar = [(a + dx, b + dy, c + dx, d + dy) for a, b, c, d in self.qatorlar]
-        self.sozlar = [[(s[0] + dx, s[1] + dy, s[2] + dx, s[3] + dy, *s[4:]) for s in q]
-                       for q in self.sozlar]
+        self.sozlar = [_sur(q, dx, dy) for q in self.sozlar]
         self.chap, self.ong, self.past = self.chap + dx, self.ong + dx, self.past + dy
         self.__post_init__()
 
@@ -266,9 +267,23 @@ def _tekisla(rasm):
     matnning yarmi yo'qolardi. Fon = atrofdagi mediana (kichraytirilgan suratda, tez).
     """
     kich = rasm.resize((max(rasm.width // 4, 1), max(rasm.height // 4, 1)), Image.NEAREST)
-    fon = kich.filter(ImageFilter.MedianFilter(7)).resize(rasm.size, Image.NEAREST)
-    farq = np.abs(np.asarray(rasm).astype(np.int16) - np.asarray(fon))
-    return Image.fromarray((255 - np.minimum(farq * 2, 255)).astype(np.uint8))
+    fon = kich.filter(ImageFilter.MedianFilter(7))
+    g = np.asarray(rasm)
+
+    def ayirma(f):
+        f = np.asarray(f.resize(rasm.size, Image.NEAREST))
+        return np.maximum(g, f) - np.minimum(g, f)      # uint8'da: tez
+
+    farq = ayirma(fon)
+    # quti chetida taxminiy fon bir necha piksel siljiydi va soxta "yozuv" qoladi: bunday
+    # piksel qo'shni fonlardan biriga teng bo'ladi
+    for f in (ImageFilter.MinFilter(3), ImageFilter.MaxFilter(3)):
+        np.minimum(farq, ayirma(fon.filter(f)), out=farq)
+    return Image.fromarray(255 - np.minimum(farq, 127) * 2)
+
+
+def _sur(sozlar, dx, dy):
+    return [(s[0] + dx, s[1] + dy, s[2] + dx, s[3] + dy, *s[4:]) for s in sozlar]
 
 
 def _varaq(g, qatorlar, tillar, k, boy=0):
@@ -311,7 +326,21 @@ def _varaq(g, qatorlar, tillar, k, boy=0):
     return out, shubha
 
 
-def _oqish(img, tillar, k, qism=False):
+_kesh = OrderedDict()       # qator surati -> so'zlari (faqat xotirada, diskka yozilmaydi)
+
+
+def _taqsim(qatorlar, hajm):
+    """Qatorlarni (uzunidan boshlab) teng yukli varaqlarga bo'lish: hammasi bir vaqtda tugasin."""
+    n = max(1, min(BOLAK, round(sum(q[2] - q[0] + 120 for q in qatorlar) / hajm)))
+    varaqlar, tola = [[] for _ in range(n)], [0] * n
+    for q in qatorlar:
+        i = tola.index(min(tola))
+        varaqlar[i].append(q)
+        tola[i] += q[2] - q[0] + 120
+    return [v for v in varaqlar if v]
+
+
+def _oqish(img, tillar, k, qism=False, maqsad=""):
     """(o'qilgan qatorlar, ikonkalari yashirilgan kulrang surat).
 
     Qatorlarni o'zimiz topib, ixcham varaqlarda parallel o'qitamiz: sahifa tuzilishini
@@ -323,34 +352,43 @@ def _oqish(img, tillar, k, qism=False):
     qatorlar = sorted(belgi.yozuvlar(g), key=lambda q: q[0] - q[2])[:QATOR_CHEGARA]
     if not qatorlar:
         return [], kul
-    uzunlik = sum(q[2] - q[0] + 120 for q in qatorlar)
-    n = max(1, min(BOLAK, round(uzunlik / 1500)))
-    varaqlar, tola = [[] for _ in range(n)], [0] * n
-    for q in qatorlar:                      # eng bo'sh varaqqa: hammasi bir vaqtda tugasin
-        i = tola.index(min(tola))
-        varaqlar[i].append(q)
-        tola[i] += q[2] - q[0] + 120
-
-    with ThreadPoolExecutor(n) as p:
+    # aylantirilganda ko'p qator o'sha-o'sha qoladi: ular qayta o'qilmaydi
+    kalit = {q: (tillar, k, maqsad, q[2] - q[0], hash(kul[q[1]:q[3], q[0]:q[2]].tobytes())) for q in qatorlar}
+    tayyor = []
+    for q in qatorlar:
+        if kalit[q] in _kesh:
+            _kesh.move_to_end(kalit[q])
+            tayyor += [(q, _sur(s, q[0], q[1])) for s in _kesh[kalit[q]]]
+    qatorlar = [q for q in qatorlar if kalit[q] not in _kesh]
+    with ThreadPoolExecutor(BOLAK) as p:
         out, shubha = [], set()
-        for a, b in p.map(lambda v: _varaq(g, v, tillar, k), varaqlar):
+        for a, b in p.map(lambda v: _varaq(g, v, tillar, k), _taqsim(qatorlar, 1500)):
             out += a
             shubha |= b
         # o'qilmagan yoki shubhali qatorlar boshqa o'lchamda yana bir marta
         def ball(qismlar):      # ko'proq harfni ishonchliroq o'qigani yutadi
             return sum((x[5] - SOZ_CONF) * len(x[4]) for s in qismlar for x in s)
 
+        # o'zbekcha qator baribir tarjima qilinmaydi
+        if maqsad == "uz":
+            matn = {}
+            for q, s in out:
+                matn[q] = matn.get(q, "") + " " + " ".join(x[4] for x in s)
+            shubha -= {q for q, m in matn.items() if filtr.ozbekcha(m)}
         yomon = [q for q in qatorlar if q in shubha and q[2] - q[0] >= 16][:QOLGAN]
         if yomon:
-            m = min(n, max(1, len(yomon) // 12))
             qayta = {}
-            for v, _ in p.map(lambda i: _varaq(g, yomon[i::m], tillar, k, 36), range(m)):
+            for v, _ in p.map(lambda v: _varaq(g, v, tillar, k, 36), _taqsim(yomon, 600)):
                 for q, s in v:
                     qayta.setdefault(q, []).append(s)
             for q, yangi in qayta.items():
                 if ball(yangi) > ball(s for t, s in out if t == q):
                     out = [x for x in out if x[0] != q] + [(q, s) for s in yangi]
-    sozlar = [s for _, s in out]
+    for q in qatorlar:
+        _kesh[kalit[q]] = [_sur(s, -q[0], -q[1]) for t, s in out if t == q]
+    while len(_kesh) > KESH:
+        _kesh.popitem(last=False)
+    sozlar = [s for _, s in tayyor + out]
     # lotincha sahifadagi yakka "Ноте" aslida "Home"
     if not _kirill(" ".join(x[4] for s in sozlar for x in s)):
         sozlar = [_alifbo(s, True) for s in sozlar]
@@ -362,7 +400,7 @@ def _oqish(img, tillar, k, qism=False):
 
 def oqi(img, tillar, maqsad="uz", masshtab=1.5, qism=False):
     """img: RGB numpy massiv -> tarjima qilinadigan Blok ro'yxati. qism: img ekranning bir bo'lagi."""
-    qatorlar_, kul = _oqish(img, tillar, masshtab, qism)
+    qatorlar_, kul = _oqish(img, tillar, masshtab, qism, maqsad)
     bloklar = []
     for qatorlar in _yigish(qatorlar_):
         sozlar = [s for q in qatorlar for s in q]
