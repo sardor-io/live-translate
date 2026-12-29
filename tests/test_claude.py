@@ -41,12 +41,12 @@ class T(unittest.TestCase):
         q = sorov[0]; self.assertEqual(q["model"], "claude-haiku-5-5"); self.assertNotIn("temperature", q)
         self.assertEqual(q["output_config"]["format"]["type"], "json_schema")
     def zaxira(self, rejim, izoh):
-        holat["rejim"] = rejim; r = self.t.tarjima(["Settings"])
+        holat["rejim"] = rejim; r = self.t.tarjima(["Settings for this page"])
         self.assertEqual(r, ["Sozlamalar"]); self.assertIn(izoh, self.x[0]); self.assertNotIn("MAXFIY", str(self.x) + repr(self.t.cfg))
     def test_401(self): self.zaxira("401", "kaliti")
     def test_timeout(self): self.zaxira("sekin", "kechikdi"); self.assertEqual(len(sorov), 2)
     def test_refusal(self): self.zaxira("refusal", "yaroqsiz")
     def test_kalitsiz(self):
         t = Tarjimon(Config(xizmatlar=[{"tur": "claude", "kalit": ""}, {"tur": "google"}]), self.x.append)
-        self.assertEqual(t.tarjima(["Settings"]), ["Sozlamalar"])
+        self.assertEqual(t.tarjima(["Settings for this page"]), ["Sozlamalar"])
 unittest.main()

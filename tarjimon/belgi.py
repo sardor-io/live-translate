@@ -5,7 +5,7 @@ KICHIK, KATTA = 9, 100          # belgi tomoni, piksel
 KESKIN = 28                     # chet hisoblanadigan rang farqi
 
 
-def _qismlar(m):
+def _qismlar(m, bolak=False):
     """Bog'langan sohalar qutilari [(x1, y1, x2, y2)] (qator bo'laklari + union-find)."""
     H, W = m.shape
     z = np.zeros((H, W + 2), np.int8)
@@ -41,7 +41,7 @@ def _qismlar(m):
     np.minimum.at(q[:, 1], r, y)
     np.maximum.at(q[:, 2], r, b)
     np.maximum.at(q[:, 3], r, y + 1)
-    return q
+    return (q, r, y, a, b) if bolak else q
 
 
 def _kengay(m, n, oq):
@@ -127,6 +127,43 @@ def topish(img):
         if belgi or (((h >= 14 and _tola(p, tashqi)) or _rangli(p)) and not _qatorda(yozuv, x1, y1, x2, y2)):
             out.append((x1, y1, x2, y2))
     return out
+
+
+def ramkasiz(g):
+    """Tekislangan suratdan (qora yozuv, oq fon) tugma ramkalari va uzun chiziqlarni o'chirish.
+
+    Ramka ichidagi yozuvni tesseract ko'pincha rasm deb o'tkazib yuboradi.
+    """
+    m = g < 190
+    if not m.any():
+        return g
+    q, r, y, a, b = _qismlar(m, True)
+    en, boy = q[:, 2] - q[:, 0], q[:, 3] - q[:, 1]
+    siyoh = np.bincount(r, b - a)
+    chiziq = ((boy <= 3) & (en > 60)) | ((en <= 3) & (boy > 60))
+    ramka = np.zeros(len(q), bool)
+    for i in np.nonzero((en >= 30) & (boy >= 18) & (siyoh < 0.4 * en * boy))[0]:
+        x1, y1, x2, y2 = q[i]
+        ichida = (q[:, 0] > x1) & (q[:, 1] > y1) & (q[:, 2] < x2) & (q[:, 3] < y2) & (boy >= 6)
+        ramka[i] = ichida.sum() >= 2
+    ochir = (chiziq | ramka)[r]
+    if not ochir.any():
+        return g
+    g = g.copy()
+    for i, j, k in zip(y[ochir].tolist(), a[ochir].tolist(), b[ochir].tolist()):
+        g[i, max(j - 1, 0):k + 1] = 255
+    return g
+
+
+def yozuvlar(g):
+    """Tekislangan suratdagi yozuvga o'xshash qatorlar [(x1, y1, x2, y2)]."""
+    m = g < 170
+    q = _qismlar(_kengay(_kengay(m, 8, True), 2, False))
+    q[:, 2] -= 8
+    q[:, 3] -= 2
+    en, boy = q[:, 2] - q[:, 0], q[:, 3] - q[:, 1]
+    q = q[(boy >= 7) & (boy <= 60) & (en >= 16) & (en > 1.3 * boy)]
+    return [t for t in q.tolist() if 0.08 < m[t[1]:t[3], t[0]:t[2]].mean() < 0.65]
 
 
 def yashir(kul, qutilar):

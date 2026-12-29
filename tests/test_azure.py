@@ -35,7 +35,7 @@ class T(unittest.TestCase):
         holat["r"] = 200; m = [f"n{i}" for i in range(2000)]
         self.assertEqual(self.t.tarjima(m)[1999], "UZ n1999"); self.assertEqual(len(sorov), 3)
     def zaxira(self, r, izoh, soni):
-        holat["r"] = r; self.assertEqual(self.t.tarjima(["Settings"]), ["Sozlamalar"])
+        holat["r"] = r; self.assertEqual(self.t.tarjima(["Settings for this page"]), ["Sozlamalar"])
         self.assertIn(izoh, self.x[0]); self.assertNotIn("MAXFIY", str(self.x)); self.assertEqual(len(sorov), soni)
     def test_401(self): self.zaxira(401, "kalit", 1)
     def test_403(self): self.zaxira(403, "limit", 1)

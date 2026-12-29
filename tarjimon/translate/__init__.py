@@ -2,7 +2,7 @@
 import time
 from collections import OrderedDict
 
-from .. import filtr
+from .. import filtr, lugat
 from .royxat import TURLAR
 
 KESH_CHEGARA = 5000
@@ -42,6 +42,12 @@ class Tarjimon:
         def tayyor(b, t, j):
             if j:
                 natija[t] = self.kesh[self._kalit(b, t)] = j
+                if not filtr.bir_xil(t, j):
+                    har(t, j)
+
+        for t in dict.fromkeys(matnlar):        # tayyor yozuvlar: darhol va limitsiz
+            if j := lugat.top(t, self.cfg.til):
+                natija[t] = j
                 if not filtr.bir_xil(t, j):
                     har(t, j)
 

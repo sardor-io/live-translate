@@ -12,6 +12,7 @@ from . import belgi, filtr
 SOZ_CONF = 50
 BOLAK = max(1, min(4, (os.cpu_count() or 2) // 2))   # parallel tesseract jarayonlari
 ZICH = 0.02                                          # keskin o'tishlar ulushi
+QOLGAN = 60                                          # ikkinchi marta o'qiladigan joylar chegarasi
 USTMA = 48                                           # bo'laklar ustma-ustligi, piksel
 # har bir jarayon bitta oqimda: o'zaro talashish parallel ishni sekinlashtiradi
 os.environ.setdefault("OMP_THREAD_LIMIT", "1")
@@ -56,8 +57,21 @@ class Blok:
 _YAKKA = set("aioAIO") | set("авикосуяоАВИКОСУЯ")      # bir harfli haqiqiy so'zlar
 
 
+_OXSHASH = dict(zip("авеикмнорстухАВЕКМНОРСТХУ", "aBeukmhopctyxABEKMHOPCTXY")) | {"с": "c", "т": "t"}
+
+
 def _kirill(t):
-    return any("\u0400" <= c <= "\u04ff" for c in t)
+    """Yozuvning ko'p harfi kirillchami."""
+    harf = [c for c in t if c.isalpha()]
+    return sum("\u0400" <= c <= "\u04ff" for c in harf) * 2 > len(harf)
+
+
+def _alifbo(sozlar):
+    """Lotincha qatorda kirillcha o'qilgan "а", "о" kabi bir xil ko'rinishli so'zlarni tuzatish."""
+    if len(sozlar) < 2 or _kirill(" ".join(s[4] for s in sozlar)):
+        return sozlar
+    return [(*s[:4], "".join(_OXSHASH[c] for c in s[4]), *s[5:])
+            if s[4] and all(c in "аеорсухАВЕКМНОРСТХУ" for c in s[4]) else s for s in sozlar]
 
 
 def _chet_tozala(sozlar):
@@ -102,7 +116,7 @@ def _bolaklar(d, kesik=None):
                 joriy = []
             joriy.append(s)
         out.append((k[:2], joriy))
-    return [(k, t) for k, s in out if (t := _chet_tozala(s))]
+    return [(k, t) for k, s in out if (t := _chet_tozala(_alifbo(s)))]
 
 
 def _quti(sozlar):
@@ -226,10 +240,10 @@ def _ranglar(img, b):
     b.markaz = len(b.qatorlar) == 1 and 6 < o < uz - 4 and 6 < l < uz - 4 and abs(o - l) <= max(6, 0.35 * h)
 
 
-def _tesseract(rasm, tillar, k, y0):
+def _tesseract(rasm, tillar, k, y0, sozlama=""):
     if k != 1:      # mayda interfeys matni kattalashtirilsa aniqroq o'qiladi
         rasm = rasm.resize((round(rasm.width * k), round(rasm.height * k)), Image.BICUBIC)
-    d = pytesseract.image_to_data(rasm, lang=tillar, output_type=pytesseract.Output.DICT)
+    d = pytesseract.image_to_data(rasm, lang=tillar, config=sozlama, output_type=pytesseract.Output.DICT)
     for c in ("left", "top", "width", "height"):
         d[c] = [round(v / k) for v in d[c]]
     d["top"] = [v + y0 for v in d["top"]]
@@ -265,14 +279,60 @@ def _kesimlar(g, n):
     return out + [H]
 
 
+def _qolganlar(g, out, tillar, k, kesik):
+    """Tesseract tashlab ketgan yoki yomon o'qigan yozuvlar bitta suratga terilib, qayta o'qiladi.
+    Yangilari qo'shilgan to'liq ro'yxatni qaytaradi."""
+    oqilgan = np.zeros(g.shape, bool)
+    for _, sozlar in out:
+        if sum(s[5] for s in sozlar) < 80 * len(sozlar):
+            continue            # shubhali o'qilgan: yana bir urinib ko'ramiz
+        x1, y1, x2, y2 = _quti(sozlar)
+        oqilgan[max(y1, 0):y2, max(x1, 0):x2] = True
+    joy = [q for q in belgi.yozuvlar(g) if oqilgan[q[1]:q[3], q[0]:q[2]].mean() < 0.3]
+    joy = sorted(joy, key=lambda q: q[0] - q[2])[:QOLGAN]
+    if not joy:
+        return out
+    CH = 14         # har bir yozuv atrofidagi oq joy
+    en = max(q[2] - q[0] for q in joy) + 2 * CH
+    varaq = np.full((sum(q[3] - q[1] + CH for q in joy) + CH, en), 255, np.uint8)
+    y, orin = CH, []
+    for x1, y1, x2, y2 in joy:
+        varaq[y:y + y2 - y1, CH:CH + x2 - x1] = g[y1:y2, x1:x2]
+        orin.append((y - CH // 2, y + y2 - y1 + CH // 2, x1 - CH, y1 - y))
+        y += y2 - y1 + CH
+    d = _tesseract(Image.fromarray(varaq), tillar, k, 0, "--psm 6")
+    yangi = []
+    for _, sozlar in _bolaklar(d):
+        q = _quti(sozlar)
+        # bu joylarda rasm bo'lagi ham bo'lishi mumkin: faqat aniq o'qilgani olinadi
+        if min(s[5] for s in sozlar) < 80:
+            continue
+        for i, (a, b, dx, dy) in enumerate(orin):
+            if a <= (q[1] + q[3]) / 2 < b:
+                s2 = [(s[0] + dx, s[1] + dy, s[2] + dx, s[3] + dy, *s[4:]) for s in sozlar]
+                t = _quti(s2)
+                if not kesik or (min(t[:2]) > 1 and t[2] < kesik[1] - 1 and t[3] < kesik[0] - 1):
+                    yangi.append(((("q", i), 0), s2))
+                break
+    def ustida(s):
+        a = _quti(s)
+        for _, t in yangi:
+            b = _quti(t)
+            if a[0] < b[2] and b[0] < a[2] and b[1] < (a[1] + a[3]) / 2 < b[3]:
+                return True
+        return False
+
+    return [x for x in out if not ustida(x[1])] + yangi
+
+
 def _parallel(img, tillar, k, qism=False):
     """(qator bo'laklari [((bo'lak, blok, abzats), so'zlar)], ikonkalari yashirilgan kulrang surat)."""
     # kulrang: rangli suratda tesseract qora fondagi matnni tashlab ketadi
     # ikonkalar yashiriladi: harf deb o'qilmasin va yozuv balandligini buzmasin
     g = belgi.yashir(np.asarray(Image.fromarray(img).convert("L")), belgi.topish(img))
     kul = g
-    rasm = _tekisla(Image.fromarray(g))
-    g = np.asarray(rasm)
+    g = belgi.ramkasiz(np.asarray(_tekisla(Image.fromarray(g))))
+    rasm = Image.fromarray(g)
     n = _bolak_soni(g)
     chet = _kesimlar(g, n)
 
@@ -288,7 +348,8 @@ def _parallel(img, tillar, k, qism=False):
         return out
 
     with ThreadPoolExecutor(n) as p:
-        return [x for q in p.map(ish, range(n)) for x in q], kul
+        out = [x for q in p.map(ish, range(n)) for x in q]
+    return _qolganlar(g, out, tillar, k, img.shape if qism else None), kul
 
 
 def oqi(img, tillar, maqsad="uz", masshtab=1.5, qism=False):
