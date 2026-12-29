@@ -1,4 +1,6 @@
 """Suratdan matn bloklarini (abzatslarni) joylashuvi va ranglari bilan ajratish."""
+import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -8,6 +10,11 @@ from PIL import Image
 from . import filtr
 
 SOZ_CONF = 50
+BOLAK = max(1, min(4, (os.cpu_count() or 2) // 2))   # parallel tesseract jarayonlari
+ZICH = 0.02                                          # keskin o'tishlar ulushi
+USTMA = 48                                           # bo'laklar ustma-ustligi, piksel
+# har bir jarayon bitta oqimda: o'zaro talashish parallel ishni sekinlashtiradi
+os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 
 
 @dataclass
@@ -43,7 +50,7 @@ def _bolaklar(d):
         h = float(np.median([s[3] - s[1] for s in sozlar]))
         joriy = [sozlar[0]]
         for s in sozlar[1:]:
-            if s[0] - joriy[-1][2] > 1.8 * h:
+            if s[0] - joriy[-1][2] > 2.3 * h:
                 out.append((k[:2], joriy))
                 joriy = []
             joriy.append(s)
@@ -122,21 +129,59 @@ def _ranglar(img, b):
         b.ong = max(x2, (x2 + 2 + int(band[0]) - 8) if len(band) else chet - 8)
 
 
-def _tesseract(img, tillar, k):
-    # kulrang: rangli suratda tesseract qora fondagi matnni tashlab ketadi
-    rasm = Image.fromarray(img).convert("L")
+def _tesseract(rasm, tillar, k, y0):
     if k != 1:      # mayda interfeys matni kattalashtirilsa aniqroq o'qiladi
         rasm = rasm.resize((round(rasm.width * k), round(rasm.height * k)), Image.BICUBIC)
     d = pytesseract.image_to_data(rasm, lang=tillar, output_type=pytesseract.Output.DICT)
     for c in ("left", "top", "width", "height"):
         d[c] = [round(v / k) for v in d[c]]
+    d["top"] = [v + y0 for v in d["top"]]
     return d
+
+
+def _bolak_soni(g):
+    """Siyrak ekranda ko'p jarayon ochish foyda bermaydi (o'lchangan)."""
+    zichlik = (np.abs(np.diff(g[::2].astype(np.int16), axis=1)) > 40).mean()
+    return BOLAK if zichlik > ZICH else min(BOLAK, 2)
+
+
+def _kesimlar(g, n):
+    """Ekranni n ta gorizontal bo'lakka bo'lish: iloji boricha matnsiz qatorlardan."""
+    H = g.shape[0]
+    shovqin = np.abs(np.diff(g[:, ::2].astype(np.int16), axis=1)).sum(axis=1)
+    out = [0]
+    for i in range(1, n):
+        a, b = int(H * i / n - H / n / 4), int(H * i / n + H / n / 4)
+        out.append(a + int(np.argmin(shovqin[a:b])))
+    return out + [H]
+
+
+def _parallel(img, tillar, k):
+    """Qator bo'laklari: [((bo'lak, blok, abzats), so'zlar)]."""
+    # kulrang: rangli suratda tesseract qora fondagi matnni tashlab ketadi
+    rasm = Image.fromarray(img).convert("L")
+    g = np.asarray(rasm)
+    n = _bolak_soni(g)
+    chet = _kesimlar(g, n)
+
+    def ish(i):
+        # bo'laklar bir oz ustma-ust; qator markazi qaysi bo'lakda bo'lsa, o'sha oladi
+        a, b = max(chet[i] - USTMA, 0), min(chet[i + 1] + USTMA, rasm.height)
+        d = _tesseract(rasm.crop((0, a, rasm.width, b)), tillar, k, a)
+        out = []
+        for (blok, par), s in _bolaklar(d):
+            q = _quti(s)
+            if chet[i] <= (q[1] + q[3]) / 2 < chet[i + 1]:
+                out.append((((i, blok), par), s))
+        return out
+
+    with ThreadPoolExecutor(n) as p:
+        return [x for q in p.map(ish, range(n)) for x in q]
 
 
 def oqi(img, tillar, maqsad="uz", masshtab=1.5):
     """img: RGB numpy massiv -> tarjima qilinadigan Blok ro'yxati."""
-    d = _tesseract(img, tillar, masshtab)
-    bolaklar = _bolaklar(d)
+    bolaklar = _parallel(img, tillar, masshtab)
     par_matn = {}
     for k, s in bolaklar:
         par_matn.setdefault(k, []).extend(x[4] for x in s)

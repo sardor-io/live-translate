@@ -42,7 +42,9 @@ ok("hodisasiz o'zgarish sezildi, keshdan", d is not None and n == 2, f"{d and ro
 cmd("full"); time.sleep(3); ok("to'liq ekranli oyna ustida ko'rinadi", bor(A)); save("3_toliq")
 cpu = lambda: sum(map(int, open(f"/proc/{app.pid}/stat").read().rsplit(")", 1)[1].split()[11:13])) / os.sysconf("SC_CLK_TCK")
 c = cpu(); time.sleep(3); print("     bo'sh turganda CPU: %.0f%%" % ((cpu() - c) / 3 * 100))
-cmd("video 1"); time.sleep(5.5); C = A[:, :1380]; v = sum(np.abs(shot()[:1000, :1380] - C[:1000]).max(axis=2).mean() > .4 for _ in range(20))
+C = A[:1000, :1380]; chap = lambda: np.abs(shot()[:1000, :1380] - C).max(axis=2).mean() > .4
+cmd("video 1"); time.sleep(1); d = kut(chap, 10); ok("video boshlangach tarjima qaytdi", d is not None, f"{d and round(d + 1, 1)} s"); time.sleep(.5)
+v = sum(chap() for _ in range(20) if not time.sleep(.1))
 ok("video yonida tarjima barqaror", v == 20, f"{v}/20")
 t = time.time(); subprocess.run(APP)
 try: app.wait(4)
