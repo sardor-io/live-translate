@@ -106,11 +106,12 @@ def tayyorla(bloklar, oila=""):
         b.px = o[0]
         matn, (x1, y1, x2, y2) = " ".join(s[4] for s in b.sozlar[0]), b.qatorlar[0]
         oddiy, qalin = (_siyoh(matn, _shrift(b.px, oila, v), x2 - x1, y2 - y1) for v in (False, True))
-        chegara = 0.6 if len(matn) > 5 else 1.0       # juda qisqa so'zda o'lchov ishonchsiz
+        chegara = 0.8 if len(matn) > 5 else 1.0       # juda qisqa so'zda o'lchov ishonchsiz
         b.qalin = bool(b.siyoh > oddiy + (qalin - oddiy) * chegara and qalin > oddiy)
         # en bo'yicha o'lchov aniqroq (1 px xato uzun qatorda sezilmaydi); balandlik nazorat
         o = _olcham(b, QFontMetricsF(_shrift(OLCHOV, oila, b.qalin)))
-        b.px = min(max(o[1], o[0] * 0.9), o[0] * 1.1)
+        # quti faqat kattalashib ketishi mumkin (chiziq, ikonka qo'shilsa): katta farqda enga ishonamiz
+        b.px = o[1] if o[0] > 1.25 * o[1] else min(max(o[1], o[0] * 0.9), o[0] * 1.1)
     # o'lchov xatosi tufayli 15/16/17 bo'lib qolgan bir xil yozuvlarni tenglashtirish
     guruh = []
     for b in sorted(bloklar, key=lambda b: b.px):

@@ -5,9 +5,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pytesseract
-from PIL import Image
+from PIL import Image, ImageFilter
 
-from . import filtr
+from . import belgi, filtr
 
 SOZ_CONF = 50
 BOLAK = max(1, min(4, (os.cpu_count() or 2) // 2))   # parallel tesseract jarayonlari
@@ -44,6 +44,33 @@ class Blok:
                      max(r[2] for r in q), max(r[3] for r in q))
 
 
+_YAKKA = set("aioAIO") | set("авикосуяоАВИКОСУЯ")      # bir harfli haqiqiy so'zlar
+
+
+def _kirill(t):
+    return any("\u0400" <= c <= "\u04ff" for c in t)
+
+
+def _chet_tozala(sozlar):
+    """Qator chetidagi ikonka qoldiqlarini tashlash: "= =", "№", "ЕЁ Keyboard", "Q Search"."""
+    while sozlar and not any(c.isalnum() for c in sozlar[-1][4]):
+        sozlar = sozlar[:-1]
+    while sozlar:
+        s, qolgan = sozlar[0], sozlar[1:]
+        harf = [c for c in s[4] if c.isalnum()]
+        if harf:
+            if not qolgan or len(harf) > 2 or len(s[4]) > 3 or s[4][0].isdigit():
+                break
+            h = float(np.median([x[3] - x[1] for x in qolgan]))
+            boshqa = _kirill(s[4]) != _kirill(" ".join(x[4] for x in qolgan))
+            yakka = len(harf) == 1 and harf[0] not in _YAKKA
+            uzoq = qolgan[0][0] - s[2] > 0.7 * h        # oddiy so'z oralig'idan keng
+            if not (boshqa or yakka or uzoq):
+                break
+        sozlar = qolgan
+    return sozlar
+
+
 def _bolaklar(d):
     """Tesseract so'zlari -> qator bo'laklari (ustun/menyu oralig'ida bo'linadi)."""
     qatorlar = {}
@@ -63,7 +90,7 @@ def _bolaklar(d):
                 joriy = []
             joriy.append(s)
         out.append((k[:2], joriy))
-    return out
+    return [(k, t) for k, s in out if (t := _chet_tozala(s))]
 
 
 def _quti(sozlar):
@@ -124,7 +151,6 @@ def _aniq(g, q):
     qator = siyoh.sum(axis=1)
     if qator.max() > 0.9 * siyoh.shape[1]:      # chiziq yoki tugma cheti aralashgan
         return q
-    ys, xs = np.nonzero(qator)[0], np.nonzero(siyoh.any(axis=0))[0]
     # harflar yadrosidan boshlab uzluksiz qatorlar: tagidagi chiziq va qo'shni yozuv kirmasin
     m = int(np.argmax(qator))
     t = b = m
@@ -132,8 +158,9 @@ def _aniq(g, q):
         t -= 1
     while b < len(qator) - 1 and qator[b + 1] > 0:
         b += 1
-    if b - t < 0.5 * (y2 - y1) or not len(ys):
+    if b - t < max(4, 0.3 * (y2 - y1)):
         return q
+    xs = np.nonzero(siyoh[t:b + 1].any(axis=0))[0]
     return (a + int(xs[0]), c + t, a + int(xs[-1]) + 1, c + b + 1)
 
 
@@ -197,6 +224,18 @@ def _tesseract(rasm, tillar, k, y0):
     return d
 
 
+def _tekisla(rasm):
+    """Istalgan fondagi yozuvni oq fondagi qora yozuvga aylantirish.
+
+    Tesseract butun suratga bitta yorug'lik chegarasini qo'llaydi: qora oynada va aralash fonda
+    matnning yarmi yo'qolardi. Fon = atrofdagi mediana (kichraytirilgan suratda, tez).
+    """
+    kich = rasm.resize((max(rasm.width // 4, 1), max(rasm.height // 4, 1)), Image.NEAREST)
+    fon = kich.filter(ImageFilter.MedianFilter(7)).resize(rasm.size, Image.NEAREST)
+    farq = np.abs(np.asarray(rasm).astype(np.int16) - np.asarray(fon))
+    return Image.fromarray((255 - np.minimum(farq * 2, 255)).astype(np.uint8))
+
+
 def _bolak_soni(g):
     """Siyrak ekranda ko'p jarayon ochish foyda bermaydi (o'lchangan)."""
     zichlik = (np.abs(np.diff(g[::2].astype(np.int16), axis=1)) > 40).mean()
@@ -215,9 +254,12 @@ def _kesimlar(g, n):
 
 
 def _parallel(img, tillar, k):
-    """Qator bo'laklari: [((bo'lak, blok, abzats), so'zlar)]."""
+    """(qator bo'laklari [((bo'lak, blok, abzats), so'zlar)], ikonkalari yashirilgan kulrang surat)."""
     # kulrang: rangli suratda tesseract qora fondagi matnni tashlab ketadi
-    rasm = Image.fromarray(img).convert("L")
+    # ikonkalar yashiriladi: harf deb o'qilmasin va yozuv balandligini buzmasin
+    g = belgi.yashir(np.asarray(Image.fromarray(img).convert("L")), belgi.topish(img))
+    kul = g
+    rasm = _tekisla(Image.fromarray(g))
     g = np.asarray(rasm)
     n = _bolak_soni(g)
     chet = _kesimlar(g, n)
@@ -234,19 +276,18 @@ def _parallel(img, tillar, k):
         return out
 
     with ThreadPoolExecutor(n) as p:
-        return [x for q in p.map(ish, range(n)) for x in q]
+        return [x for q in p.map(ish, range(n)) for x in q], kul
 
 
 def oqi(img, tillar, maqsad="uz", masshtab=1.5):
     """img: RGB numpy massiv -> tarjima qilinadigan Blok ro'yxati."""
-    bolaklar = _parallel(img, tillar, masshtab)
+    bolaklar, kul = _parallel(img, tillar, masshtab)
     par_matn = {}
     for k, s in bolaklar:
         par_matn.setdefault(k, []).extend(x[4] for x in s)
     ozbek = {k for k, m in par_matn.items() if filtr.ozbekcha(" ".join(m))} \
         if maqsad == "uz" else set()
 
-    kul = np.asarray(Image.fromarray(img).convert("L"))
     bloklar = []
     for qatorlar in _yigish([b for b in bolaklar if b[0] not in ozbek]):
         sozlar = [s for q in qatorlar for s in q]
@@ -257,5 +298,8 @@ def oqi(img, tillar, maqsad="uz", masshtab=1.5):
         qutilar = [_aniq(kul, _quti(q)) for q in qatorlar]
         b = Blok(matn, qutilar, qatorlar, conf=conf)
         _ranglar(img, b)
+        # rasm ustida faqat aniq o'qilgan jumla: logo va mayda suratlar o'z holicha qoladi
+        if b.murakkab and (conf < 80 or len(sozlar) < 2):
+            continue
         bloklar.append(b)
     return bloklar
