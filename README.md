@@ -10,8 +10,11 @@ faylini o'chirish (dastur sekinroq Spectacle'ga o'tadi).
 
 ## Ishlatish
 Tizim sozlamalari → Tezkor tugmalar → Dastur qo'shish → **Ekran tarjimoni**:
-- asosiy tugma: yoqish / o'chirish;
-- "Asl matn / tarjima": tarjimani vaqtincha yashirish.
+- asosiy tugma: panelni ochish / dasturni o'chirish;
+- "Tarjima qilish / asl matn": paneldagi ko'k tugma bilan bir xil.
+
+Yoqilganda ekran xiralashib, pastda panel chiqadi. **Tarjima qilish** bosilmaguncha hech narsa
+o'qilmaydi va yuborilmaydi. X dasturni o'chiradi.
 
 Terminaldan: `./ekran-tarjima` va `./ekran-tarjima --asl`.
 
@@ -35,4 +38,4 @@ Parol, bank kabi oynalar ochiqligida o'chirib qo'ying.
 - Batafsil log: `TARJIMON_DEBUG=1 ./ekran-tarjima`
 
 ## Sinovlar
-`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py`, `tests/test_sozlama.py` va `tests/e2e/run.sh` (virtual ekranda, tarmoqsiz).
+`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py`, `tests/test_sozlama.py`, `tests/test_panel.py` va `tests/e2e/run.sh` (virtual ekranda, tarmoqsiz).

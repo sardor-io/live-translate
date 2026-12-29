@@ -15,13 +15,14 @@ def scroll_event(): os.write(inp, b" event7 POINTER_SCROLL_WHEEL +1.0s vert 15.0
 page = subprocess.Popen([PY, str(Path(__file__).with_name("page.py"))], stdin=subprocess.PIPE, text=True)
 def cmd(s): page.stdin.write(s + "\n"); page.stdin.flush()
 def shot(): return kwin_surat(False)[0].astype(int)
-def bor(asos): return np.abs(shot()[:1000] - asos[:1000]).max(axis=2).mean() > 0.4   # overlay ko'rinyaptimi
+def bor(asos): return np.abs(shot()[:900] - asos[:900]).max(axis=2).mean() > 0.4   # overlay ko'rinyaptimi
 def kut(shart, t=8):
     t0 = time.time()
     while time.time() - t0 < t:
         if shart(): return time.time() - t0
         time.sleep(0.03)
     return None
+PANEL = slice(900, 1080)      # panel turadigan joy
 def tinch():      # ketma-ket 5 surat bir xil bo'lguncha: oyna ochilish animatsiyasi tugasin
     eski, n, t0 = shot(), 0, time.time()
     while n < 5 and time.time() - t0 < 10:
@@ -33,7 +34,10 @@ kut(lambda: (shot()[60:100, 420:1200] < 80).any())   # sahifa chizilguncha
 A = tinch(); save("0_asl")
 cmd("scroll 1000"); time.sleep(.3); B = tinch(); cmd("scroll 0"); time.sleep(.3); ok("asos suratlar to'g'ri", (tinch() == A).all() and not (A == B).all())
 app = subprocess.Popen(APP, stdout=open(T / "app.log", "w"), stderr=subprocess.STDOUT)
-d = kut(lambda: bor(A)); ok("yoqilgach tarjima chiqdi", d is not None and d < 3, f"{d and round(d, 2)} s"); time.sleep(.3); save("1_oddiy")
+d = kut(lambda: np.abs(shot()[PANEL] - A[PANEL]).mean() > 3); ok("panel darhol chiqdi", d is not None and d < 1.5, f"{d and round(d, 2)} s")
+time.sleep(1.5); save("1a_panel"); ok("bosilmaguncha hech narsa yuborilmadi", reqs() == 0 and "OCR" not in (T / "app.log").read_text())
+subprocess.run(APP + ["--asl"]); d = kut(lambda: not bor(A), 2); ok("bosilgach xiralik ketdi", d is not None)
+d = kut(lambda: bor(A)); ok("tarjima chiqdi", d is not None and d < 3, f"{d and round(d, 2)} s"); time.sleep(.3); save("1_oddiy")
 time.sleep(2.5); ok("overlay o'zini qayta o'qimadi", reqs() == 1, f"so'rovlar={reqs()}")
 log = (T / "log").read_text(); ok("o'zbekcha va panel yuborilmadi", "Markaziy" not in log and "87" not in log and "20:45" not in log)
 subprocess.run(APP + ["--asl"]); d = kut(lambda: not bor(A), 2); ok("--asl yashirdi", d is not None)
@@ -65,7 +69,8 @@ R = Path(os.environ["XDG_RUNTIME_DIR"]); ok("soket qolmadi", not (R / "ekran-tar
 ok("libinput qolmadi", subprocess.run(["pgrep", "-f", f"^cat {fifo}"]).returncode != 0)
 cfgp = Path(os.environ["XDG_CONFIG_HOME"]) / "ekran-tarjima/config.toml"; ok("config ruxsati 600", oct(cfgp.stat().st_mode)[-3:] == "600")
 os.environ["FAKE_GOOGLE_FAIL"] = "1"; app = subprocess.Popen(APP, stdout=open(T / "app2.log", "w"), stderr=subprocess.STDOUT)
-kut(lambda: "429" in (T / "app2.log").read_text(), 8); ok("429 da ogohlantiradi va tirik", "429" in (T / "app2.log").read_text() and app.poll() is None)
+time.sleep(1.2); subprocess.run(APP + ["--asl"]); kut(lambda: "MyMemory xatosi" in (T / "app2.log").read_text(), 8); ok("429 da ogohlantiradi va tirik", "429" in (T / "app2.log").read_text() and app.poll() is None)
+time.sleep(.5); save("6_xato")
 for _ in range(5): subprocess.Popen(APP, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(.1)
 time.sleep(4); app.poll(); n = subprocess.run(["pgrep", "-cf", f"^{PY} {ROOT}/ekran_tarjima.py"], capture_output=True, text=True).stdout.strip()
 ok("tez-tez bosishda ko'pi bilan 1 nusxa", int(n) <= 1, f"nusxa={n}")

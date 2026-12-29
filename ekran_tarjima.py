@@ -3,7 +3,7 @@
 
   ekran_tarjima.py         yoqish / o'chirish
   ekran_tarjima.py --sozlama  sozlamalar oynasi
-  ekran_tarjima.py --asl   asl matn <-> tarjima (dastur yoqilgan bo'lsa)
+  ekran_tarjima.py --asl   "Tarjima qilish" / "Asl matn" tugmasi (dastur yoqilgan bo'lsa)
 """
 import fcntl
 import os

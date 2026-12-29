@@ -28,7 +28,7 @@ StartupNotify=false
 Actions=asl;sozlama;
 
 [Desktop Action asl]
-Name=Asl matn / tarjima
+Name=Tarjima qilish / asl matn
 Exec="$D/ekran-tarjima" --asl
 
 [Desktop Action sozlama]

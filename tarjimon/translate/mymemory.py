@@ -1,6 +1,7 @@
 """MyMemory (bepul, deep-translator). Har matn alohida so'rov, shuning uchun parallel."""
 import html
 import re
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from deep_translator import MyMemoryTranslator
@@ -32,6 +33,7 @@ def _bolak(t):
 
 class MyMemory:
     nom = "MyMemory"
+    birma_bir = True
 
     def __init__(self, cfg, soz=None):
         self.til = cfg.til
@@ -46,9 +48,22 @@ class MyMemory:
             raise TooManyRequests()
         return j
 
-    def translate(self, lines):
+    def translate(self, lines, har=lambda t, j: None, bekor=None):
+        toxta = threading.Event()
+
+        def ish(t):
+            if toxta.is_set() or (bekor and bekor.is_set()):
+                return ""
+            try:
+                j = self._bitta(t)
+            except Exception:
+                toxta.set()         # limit tugagan bo'lsa qolganini behuda yubormaymiz
+                raise
+            har(t, j)
+            return j
+
         with ThreadPoolExecutor(6) as p:
-            return list(p.map(self._bitta, lines))
+            return list(p.map(ish, lines))
 
     def izoh(self, e):
         return "kunlik bepul limit tugagan" if isinstance(e, TooManyRequests) \

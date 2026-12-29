@@ -62,6 +62,7 @@ class Boshqaruv(QObject):
     yashirish = pyqtSignal()
     xabar = pyqtSignal(str)
     buyruq = pyqtSignal(str)
+    holat = pyqtSignal(str, str)
 
     def __init__(self, cfg, tarjimon=None):
         super().__init__()
@@ -71,7 +72,9 @@ class Boshqaruv(QObject):
         self.tarjimon = tarjimon or Tarjimon(cfg, self.xabar.emit)
         self.versiya, self.oxirgi = 0, 0.0
         self.qayta = False          # ekran o'zgarmasa ham qaytadan tarjima qilish
-        self.asl = False            # foydalanuvchi asl matnni ko'ryapti
+        self.faol = False           # "Tarjima qilish" bosilganmi
+        self.bekor = threading.Event()
+        self.eski = None            # oxirgi o'qilgan ekran: (bloklar, kichik surat, monitor)
         self.tugadi = threading.Event()
         self.uygon = threading.Event()
         self.xabarlar = {}
@@ -80,6 +83,13 @@ class Boshqaruv(QObject):
         self.yashirish.connect(self.overlay.yashir)
         self.xabar.connect(self._xabar)
         self.buyruq.connect(self._buyruq)
+        self.holat.connect(self._holat)
+        panel = self.overlay.panel
+        panel.almash.connect(self.almash)
+        panel.sozlama.connect(self._sozlama)
+        panel.chiq.connect(QApplication.quit)
+        self.overlay.ekranga(self.suratchi.ekran)
+        self.overlay.faol(False)
         self._tray()
         self.tinglovchi = Tinglovchi(self._hodisa, self.xabar.emit,
                                      kengroq=not self.suratchi.kwin)
@@ -94,17 +104,21 @@ class Boshqaruv(QObject):
 
     def _ishla(self):
         while not self.tugadi.is_set():
+            if not self.faol:
+                self.uygon.wait(0.5)
+                self.uygon.clear()
+                continue
             try:
                 self._aylana()
             except Exception as e:
                 traceback.print_exc()
-                self.xabar.emit(f"Xato: {type(e).__name__}")
+                self.holat.emit(f"Xato: {type(e).__name__}", "xato")
                 self.tugadi.wait(2)
 
     def _tinch(self):
         """Ekran cfg.kutish soniya o'zgarmasa: (surat, ekran nomi, kichik, versiya, video joylari)."""
         eski, tinch, boshi, titroq = None, time.monotonic(), time.monotonic(), None
-        while not self.tugadi.is_set():
+        while self.faol and not self.tugadi.is_set():
             qoldi = self.oxirgi + self.cfg.kutish - time.monotonic()
             if qoldi > 0:
                 self.tugadi.wait(qoldi)
@@ -146,29 +160,74 @@ class Boshqaruv(QObject):
         if t is None:
             return
         img, ekran, asos, v, video = t
-        if DEBUG:
-            print(f"ekran tinchidi: {time.monotonic() - T0:.2f} s", flush=True)
         t0 = time.monotonic()
-        bloklar = ocr.oqi(img, self.cfg.ocr_tillar, self.cfg.til, self.cfg.ocr_masshtab)
-        t1 = time.monotonic()
+        if self.eski and self.eski[2] == ekran and not (
+                ozgargan(self.eski[1], asos) & (True if video is None else ~video)).any():
+            bloklar = self.eski[0]          # ekran o'sha: qayta o'qish shart emas
+        else:
+            self.holat.emit("Matn o'qilmoqda...", "ish")
+            bloklar = ocr.oqi(img, self.cfg.ocr_tillar, self.cfg.til, self.cfg.ocr_masshtab)
+            self.eski = (bloklar, asos, ekran)
+        if DEBUG:
+            print(f"OCR {time.monotonic() - t0:.2f} s, {len(bloklar)} blok", flush=True)
         if v != self.versiya:
             return
-        for b, j in zip(bloklar, self.tarjimon.tarjima([b.matn for b in bloklar])):
-            b.tarjima = j
-        if DEBUG:
-            print(f"OCR {t1 - t0:.2f} s, tarjima {time.monotonic() - t1:.2f} s, "
-                  f"{len(bloklar)} blok", flush=True)
-        bloklar = [b for b in bloklar if b.tarjima]
-        self.natija.emit((bloklar, img.shape[1], ekran, v))
-        self._kuzat(bloklar, img.shape[1], ekran, asos, v, video)
+        if not bloklar:
+            self.holat.emit("Tarjima qilinadigan matn topilmadi", "tayyor")
+        # tarjima alohida oqimda: kelgani darhol chiziladi, ekran o'zgarsa bekor qilinadi
+        self.bekor = bekor = threading.Event()
+        self.keldi = threading.Event()
+        if bloklar:
+            threading.Thread(target=self._tarjima, args=(bloklar, bekor, self.keldi),
+                             daemon=True).start()
+        try:
+            self._kuzat(bloklar, img.shape[1], ekran, asos, v, video, self.keldi)
+        finally:
+            bekor.set()
 
-    def _kuzat(self, bloklar, en, ekran, asos, v, video):
+    def _tarjima(self, bloklar, bekor, keldi):
+        joy = {}
+        for b in bloklar:
+            joy.setdefault(b.matn, []).append(b)
+        t0, soni = time.monotonic(), [0]
+        self.holat.emit("Tarjima qilinmoqda...", "ish")
+
+        def har(matn, j):
+            for b in joy[matn]:
+                b.tarjima = j
+            soni[0] += 1
+            keldi.set()
+            self.uygon.set()
+            if not bekor.is_set():
+                self.holat.emit(f"Tarjima qilinmoqda... {soni[0]}/{len(joy)}", "ish")
+
+        tarjimon = self.tarjimon
+        try:
+            tarjimon.tarjima(list(joy), har, bekor)
+        except Exception as e:
+            traceback.print_exc()
+            tarjimon.xato = type(e).__name__
+        if DEBUG:
+            print(f"tarjima {time.monotonic() - t0:.2f} s, {soni[0]}/{len(joy)}", flush=True)
+        if bekor.is_set():
+            return
+        if soni[0]:
+            self.holat.emit(f"Tarjima qilindi ({soni[0]} ta)", "tayyor")
+        elif tarjimon.xato:
+            self.holat.emit(f"Tarjima bo'lmadi. {tarjimon.xato}", "xato")
+        else:
+            self.holat.emit("Tarjima qilinadigan matn topilmadi", "tayyor")
+
+    def _kuzat(self, bloklar, en, ekran, asos, v, video, keldi):
         """Tarjima ekranda: kontent o'zgarguncha kutadi."""
         qoldi, dog = bloklar, 0
-        while not self.tugadi.is_set():
+        while self.faol and not self.tugadi.is_set():
             if self.qayta:
                 self.qayta = False
                 return
+            if keldi.is_set():
+                keldi.clear()
+                self.natija.emit((qoldi, en, ekran, v))
             self.uygon.wait(SORASH if self.suratchi.kwin else 0.1)
             self.uygon.clear()
             if not self.suratchi.kwin:
@@ -206,24 +265,32 @@ class Boshqaruv(QObject):
     # --- asosiy oqim ---
     def _korsat(self, n):
         bloklar, en, ekran, v = n
-        if v == self.versiya and not self.asl:
-            self.overlay.korsat(bloklar, en, ekran)
-        elif v == self.versiya:
-            self.overlay.q.bloklar, self.overlay.q.surat_en = bloklar, en
+        if v == self.versiya and self.faol:
+            self.overlay.korsat([b for b in bloklar if b.tarjima], en, ekran)
 
-    def asl_almash(self):
-        self.asl = not self.asl
-        if self.asl:
-            self.overlay.yashir()
-        else:
-            self.overlay.q.korinsin = True
-            self.overlay.q.update()
+    def almash(self):
+        """Tarjima qilish <-> asl matn."""
+        self.faol = not self.faol
+        self.versiya += 1
+        self.overlay.yashir()
+        self.overlay.faol(self.faol)
+        self._holat("Boshlanmoqda..." if self.faol else "", "ish" if self.faol else "kutish")
+        if not self.faol:
+            self.bekor.set()
+        self.uygon.set()
         if self.tray:
-            self.asl_amal.setChecked(self.asl)
+            self.tarjima_amal.setText("Asl matn" if self.faol else "Tarjima qilish")
+
+    def _holat(self, matn, tur):
+        if self.faol or not matn:       # to'xtatilgandan keyin kelgan eski xabarlar kerak emas
+            self.overlay.holat(matn, tur)
+
+    def _sozlama(self):
+        subprocess.Popen([sys.executable, sys.argv[0], "--sozlama"])
 
     def _buyruq(self, b):
         if b == "asl":
-            self.asl_almash()
+            self.almash()
         elif b == "yangila":
             self.yangila()
         elif b == "chiq":
@@ -237,6 +304,7 @@ class Boshqaruv(QObject):
             self.xabar.emit(str(e))
             return
         self.xabarlar.clear()
+        self.eski = None
         self.tarjimon = Tarjimon(self.cfg, self.xabar.emit)
         self.overlay.q.rejim, self.overlay.q.oila = self.cfg.rejim, self.cfg.shrift
         self.qayta = True
@@ -257,13 +325,13 @@ class Boshqaruv(QObject):
         self.tray = QSystemTrayIcon(QIcon.fromTheme("preferences-desktop-locale"))
         self.tray.setToolTip("Ekran tarjimoni yoqilgan")
         self.menyu = QMenu()
-        self.asl_amal = QAction("Asl matnni ko'rsatish", checkable=True)
-        self.asl_amal.triggered.connect(self.asl_almash)
+        self.tarjima_amal = QAction("Tarjima qilish", self.menyu)
+        self.tarjima_amal.triggered.connect(self.almash)
         soz = QAction("Sozlamalar...", self.menyu)
-        soz.triggered.connect(lambda: subprocess.Popen([sys.executable, sys.argv[0], "--sozlama"]))
+        soz.triggered.connect(self._sozlama)
         chiq = QAction("O'chirish", self.menyu)
         chiq.triggered.connect(QApplication.quit)
-        self.menyu.addActions([self.asl_amal, soz, chiq])
+        self.menyu.addActions([self.tarjima_amal, soz, chiq])
         self.tray.setContextMenu(self.menyu)
         self.tray.show()
 

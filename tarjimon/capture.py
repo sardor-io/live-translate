@@ -65,10 +65,10 @@ def _spectacle():
 class Suratchi:
     def __init__(self):
         try:
-            kwin_surat()
+            self.ekran = kwin_surat()[1]
             self.kwin = True
         except Exception as e:
-            self.kwin = False
+            self.kwin, self.ekran = False, ""
             print(f"KWin surati ishlamadi, sekinroq Spectacle ishlatiladi: {e}", flush=True)
 
     def ol(self):
