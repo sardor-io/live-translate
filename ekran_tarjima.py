@@ -1,4 +1,4 @@
-import os, sys, time, signal, atexit, subprocess, threading
+import os, sys, time, signal, atexit, subprocess, threading, traceback
 
 PID = "/tmp/ekran_tarjima.pid"
 if os.path.exists(PID):
@@ -17,30 +17,25 @@ from statistics import median
 import pytesseract
 from PIL import Image, ImageChops, ImageStat
 from deep_translator import GoogleTranslator
+import filtr
+from surat import Suratchi
 from PyQt6.QtWidgets import QApplication, QWidget
 from PyQt6.QtGui import QPainter, QColor, QFont, QFontMetrics
 from PyQt6.QtCore import Qt, QTimer, QObject, pyqtSignal, QRect
 
 TIL = "uz"
 OCR = "eng+rus"
-SURAT = "/tmp/ekran_tarjima.png"
 KUTISH = 0.5
 KESH = {}
 TUGMALAR = ("KEY_PAGEDOWN", "KEY_PAGEUP", "KEY_DOWN", "KEY_UP",
             "KEY_SPACE", "KEY_HOME", "KEY_END", "KEY_ENTER")
 
 
-def suratga_ol():
-    subprocess.run(["spectacle", "-b", "-n", "-f", "-o", SURAT],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return Image.open(SURAT).convert("RGB")
-
-
 def kichik(img):
     return img.convert("L").resize((160, 90))
 
 
-def barqaror():
+def barqaror(suratga_ol):
     a = suratga_ol()
     for _ in range(6):
         time.sleep(0.25)
@@ -62,27 +57,34 @@ def fon_rangi(img, x1, y1, x2, y2):
 
 def ocr_tarjima(img):
     d = pytesseract.image_to_data(img, lang=OCR, output_type=pytesseract.Output.DICT)
-    lines = {}
+    lines, abzats = {}, {}
     for i, w in enumerate(d["text"]):
         if w.strip() and float(d["conf"][i]) > 50:
             k = (d["block_num"][i], d["par_num"][i], d["line_num"][i])
             x, y, bw, bh = d["left"][i], d["top"][i], d["width"][i], d["height"][i]
-            L = lines.setdefault(k, {"t": [], "x1": x, "y1": y, "x2": x + bw, "y2": y + bh})
+            L = lines.setdefault(k, {"t": [], "c": [], "x1": x, "y1": y, "x2": x + bw, "y2": y + bh})
             L["t"].append(w)
+            L["c"].append(float(d["conf"][i]))
             L["x1"], L["y1"] = min(L["x1"], x), min(L["y1"], y)
             L["x2"], L["y2"] = max(L["x2"], x + bw), max(L["y2"], y + bh)
-    items = [(l, " ".join(l["t"])) for l in lines.values()]
-    items = [(l, t) for l, t in items if sum(c.isalpha() for c in t) >= 2]
+            abzats.setdefault(k[:2], []).append(w)
+    # til butun abzats bo'yicha aniqlanadi: bitta qator qisqa bo'lishi mumkin
+    ozbek = {k for k, sozlar in abzats.items() if filtr.ozbekcha(" ".join(sozlar))}
+    items = [(l, " ".join(l["t"])) for k, l in lines.items()
+             if TIL != "uz" or k[:2] not in ozbek]
+    items = [(l, t) for l, t in items if not filtr.axlat(t, sum(l["c"]) / len(l["c"]))]
     yangi = list({t for _, t in items if t not in KESH})
     if yangi:
         try:
             res = GoogleTranslator(source="auto", target=TIL).translate_batch(yangi)
-        except Exception:
-            res = yangi
-        for a, b in zip(yangi, res):
-            KESH[a] = b or a
+            for a, b in zip(yangi, res):
+                KESH[a] = b or a
+        except Exception as e:   # keshga yozilmaydi: keyingi safar qayta urinadi
+            print(f"Tarjima xatosi: {e!r}")
     out = []
     for l, t in items:
+        if t not in KESH or filtr.bir_xil(t, KESH[t]):
+            continue
         bg = fon_rangi(img, l["x1"], l["y1"], l["x2"], l["y2"])
         out.append((l["x1"], l["y1"], l["x2"], l["y2"], KESH[t], bg))
     return out
@@ -129,6 +131,7 @@ class Qatlam(QWidget):
 class Boshqaruv:
     def __init__(self):
         self.q = Qatlam()
+        self.suratchi = Suratchi()
         self.aloqa = Aloqa()
         self.aloqa.tayyor.connect(self.korsat)
         self.versiya = 0
@@ -169,9 +172,14 @@ class Boshqaruv:
             threading.Thread(target=self.ish, args=(self.versiya,), daemon=True).start()
 
     def ish(self, v):
-        img = barqaror()
-        items = ocr_tarjima(img)
-        self.aloqa.tayyor.emit(items, img.width, img.height, v)
+        try:
+            time.sleep(self.suratchi.kutish)
+            img = barqaror(self.suratchi.ol)
+            items = ocr_tarjima(img)
+            self.aloqa.tayyor.emit(items, img.width, img.height, v)
+        except Exception:   # aks holda "band" holati abadiy qolib ketadi
+            traceback.print_exc()
+            self.aloqa.tayyor.emit([], 1, 1, v)
 
     def korsat(self, items, w, h, v):
         self.band = False
