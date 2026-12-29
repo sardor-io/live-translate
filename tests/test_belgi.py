@@ -40,4 +40,19 @@ class T(unittest.TestCase):
         for i, (s, px) in enumerate((("Quick guide: A new way to Jump", 44), ("I am Quite Good at Javascript", 28))):
             f = QFont("Noto Sans"); f.setPixelSize(px); f.setBold(not i); p.setFont(f); p.drawText(40, 80 + i * 100, s)
         p.end(); self.assertEqual(belgi.topish(massiv(im)), [])
+    def test_oddiy_matn(self):
+        """Oddiy matnning hech bir so'zi yashirilmaydi: har xil shrift, o'lcham va rang."""
+        for oila in ("Noto Sans", "Liberation Sans", "DejaVu Serif", "Ubuntu"):
+            for matn, fon in (("#202124", "#ffffff"), ("#f1f5f9", "#1e293b"), ("#ffffff", "#1a56db")):
+                im = QImage(4500, 620, QImage.Format.Format_RGB32); im.fill(QColor(fon)); p = QPainter(im); p.scale(3, 1); p.setPen(QColor(matn)); y = 10
+                for px in (11, 13, 14, 16, 18, 24, 36, 44):
+                    for q in (False, True):
+                        f = QFont(oila); f.setPixelSize(px); f.setBold(q); p.setFont(f); y += int(px * 1.55)
+                        p.drawText(20, y, "How to learn a new language: small daily habits go on, so you say a joy is big")
+                p.end(); a = massiv(im).astype(float)
+                self.assertEqual(belgi.topish(a.reshape(620, 1500, 3, 3).mean(2).astype(np.uint8)), [], f"{oila} {fon}")
+                # LCD tekislash: har kanal o'z subpikselidan, FreeType kabi 5 nuqtali filtr bilan
+                k = sum(np.roll(a, i, 1) * v for i, v in zip(range(-2, 3), (.03, .3, .34, .3, .03)))
+                lcd = np.stack([k[:, c::3, c] for c in range(3)], 2).round().astype(np.uint8)
+                self.assertEqual(belgi.topish(lcd), [], f"LCD {oila} {fon}")
 unittest.main()

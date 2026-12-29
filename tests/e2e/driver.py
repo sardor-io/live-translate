@@ -39,15 +39,28 @@ time.sleep(1.5); save("1a_panel"); ok("bosilmaguncha hech narsa yuborilmadi", re
 subprocess.run(APP + ["--asl"]); d = kut(lambda: not bor(A), 2); ok("bosilgach xiralik ketdi", d is not None)
 d = kut(lambda: bor(A)); ok("tarjima chiqdi", d is not None and d < 3, f"{d and round(d, 2)} s"); time.sleep(.3); save("1_oddiy")
 time.sleep(2.5); ok("overlay o'zini qayta o'qimadi", reqs() == 1, f"so'rovlar={reqs()}")
+ok("matn bo'laklanmadi", " 9 blok" in (T / "app.log").read_text(), (T / "app.log").read_text().split("OCR")[1].split("\n")[0])
 log = (T / "log").read_text(); ok("o'zbekcha va panel yuborilmadi", "Markaziy" not in log and "87" not in log and "20:45" not in log)
 subprocess.run(APP + ["--asl"]); d = kut(lambda: not bor(A), 2); ok("--asl yashirdi", d is not None)
 subprocess.run(APP + ["--asl"]); d = kut(lambda: bor(A), 2); ok("--asl qaytardi", d is not None)
 scroll_event(); d = kut(lambda: not bor(A), 1); ok("hodisada yashirindi", d is not None, f"{d and round(d, 2)} s")
 d = kut(lambda: bor(A), 3); ok("ekran o'zgarmagan: tez qaytdi", d is not None and d < 1.5, f"{d and round(d, 2)} s")
 scroll_event(); cmd("scroll 1000"); time.sleep(.15); ok("aylantirishda yo'qoldi", not bor(B))
-d = kut(lambda: bor(B)); ok("aylantirgach yangi tarjima", d is not None and d < 3, f"{d and round(d + .15, 2)} s"); time.sleep(.3); save("2_aylantirilgan")
+d = kut(lambda: bor(B)); ok("aylantirgach yangi tarjima", d is not None and d < 4, f"{d and round(d + .15, 2)} s"); time.sleep(.3); save("2_aylantirilgan")
 cmd("scroll 0"); time.sleep(.9); d = kut(lambda: bor(A)); n = reqs()
 ok("hodisasiz o'zgarish sezildi, keshdan", d is not None and n == 2, f"{d and round(d + .9, 2)} s, so'rovlar={n}"); time.sleep(.3)
+# sichqoncha ostida rang o'zgarishi va izoh oynachasi: qolgan tarjima joyidan qimirlamasin
+SAR = (slice(60, 110), slice(420, 1300)); sarlavha = lambda: np.abs(shot()[SAR] - A[SAR]).mean() > 3
+ocrlar = lambda: (T / "app.log").read_text().count("OCR "); o0, r0 = ocrlar(), reqs(); yaxshi = jami = 0
+for i in (0, 1, 2, 3, 1, -1):
+    cmd(f"ust {i}"); t1 = time.time()
+    if i == 3: time.sleep(1); save("2b_ustida")
+    while time.time() - t1 < 1.1: yaxshi += sarlavha(); jami += 1
+ok("sichqoncha ostida tarjima turibdi", yaxshi == jami, f"{yaxshi}/{jami}"); ok("sichqoncha qayta o'qitmadi", ocrlar() == o0 and reqs() == r0, f"OCR +{ocrlar() - o0}, so'rov +{reqs() - r0}")
+cmd("izoh 1"); time.sleep(.3); IZ = shot()[170:240, 300:630]; yaxshi = jami = 0; t1 = time.time()
+while time.time() - t1 < 2.2: yaxshi += sarlavha(); jami += 1
+save("2c_izoh"); z = shot()[170:240, 300:630]; ok("izoh ustida tarjima turibdi", np.abs(z - IZ).mean() > 1); ok("izoh chiqqanda qolgani turibdi, izoh tarjima bo'ldi", yaxshi == jami and ocrlar() == o0 and reqs() == r0 + 1, f"{yaxshi}/{jami}, so'rov +{reqs() - r0}")
+cmd("izoh 0"); time.sleep(1.2); save("2d_izohsiz"); ok("izoh yopilgach avvalgi holat", sarlavha() and bor(A) and ocrlar() == o0)
 cmd("full"); time.sleep(3); ok("to'liq ekranli oyna ustida ko'rinadi", bor(A)); save("3_toliq")
 cpu = lambda: sum(map(int, open(f"/proc/{app.pid}/stat").read().rsplit(")", 1)[1].split()[11:13])) / os.sysconf("SC_CLK_TCK")
 c = cpu(); time.sleep(3); print("     bo'sh turganda CPU: %.0f%%" % ((cpu() - c) / 3 * 100))

@@ -28,6 +28,7 @@ class Blok:
     markaz: bool = False      # matn tugma kabi joyning o'rtasida turibdi
     olchandi: bool = False
     oila: str = ""
+    iz: object = None         # o'qilgan paytdagi kulrang parcha: matn o'zgarganini bilish uchun
     fon: tuple = (255, 255, 255)
     rang: tuple = (0, 0, 0)
     murakkab: bool = False    # fon bir xil emas
@@ -42,6 +43,14 @@ class Blok:
         q = self.qatorlar
         self.quti = (min(r[0] for r in q), min(r[1] for r in q),
                      max(r[2] for r in q), max(r[3] for r in q))
+
+    def sur(self, dx, dy):
+        """Qism suratdagi joyni to'liq ekran koordinatalariga o'tkazish."""
+        self.qatorlar = [(a + dx, b + dy, c + dx, d + dy) for a, b, c, d in self.qatorlar]
+        self.sozlar = [[(s[0] + dx, s[1] + dy, s[2] + dx, s[3] + dy, *s[4:]) for s in q]
+                       for q in self.sozlar]
+        self.chap, self.ong, self.past = self.chap + dx, self.ong + dx, self.past + dy
+        self.__post_init__()
 
 
 _YAKKA = set("aioAIO") | set("авикосуяоАВИКОСУЯ")      # bir harfli haqiqiy so'zlar
@@ -71,13 +80,16 @@ def _chet_tozala(sozlar):
     return sozlar
 
 
-def _bolaklar(d):
+def _bolaklar(d, kesik=None):
     """Tesseract so'zlari -> qator bo'laklari (ustun/menyu oralig'ida bo'linadi)."""
     qatorlar = {}
     for i, w in enumerate(d["text"]):
         if w.strip() and float(d["conf"][i]) > SOZ_CONF:
             k = (d["block_num"][i], d["par_num"][i], d["line_num"][i])
             x, y = d["left"][i], d["top"][i]
+            if kesik and (min(x, y) <= 1 or x + d["width"][i] >= kesik[1] - 1
+                          or y + d["height"][i] >= kesik[0] - 1):
+                continue        # surat chetida yarmi kesilgan so'z
             qatorlar.setdefault(k, []).append(
                 (x, y, x + d["width"][i], y + d["height"][i], w, float(d["conf"][i])))
     out = []
@@ -253,7 +265,7 @@ def _kesimlar(g, n):
     return out + [H]
 
 
-def _parallel(img, tillar, k):
+def _parallel(img, tillar, k, qism=False):
     """(qator bo'laklari [((bo'lak, blok, abzats), so'zlar)], ikonkalari yashirilgan kulrang surat)."""
     # kulrang: rangli suratda tesseract qora fondagi matnni tashlab ketadi
     # ikonkalar yashiriladi: harf deb o'qilmasin va yozuv balandligini buzmasin
@@ -269,7 +281,7 @@ def _parallel(img, tillar, k):
         a, b = max(chet[i] - USTMA, 0), min(chet[i + 1] + USTMA, rasm.height)
         d = _tesseract(rasm.crop((0, a, rasm.width, b)), tillar, k, a)
         out = []
-        for (blok, par), s in _bolaklar(d):
+        for (blok, par), s in _bolaklar(d, img.shape if qism else None):
             q = _quti(s)
             if chet[i] <= (q[1] + q[3]) / 2 < chet[i + 1]:
                 out.append((((i, blok), par), s))
@@ -279,9 +291,9 @@ def _parallel(img, tillar, k):
         return [x for q in p.map(ish, range(n)) for x in q], kul
 
 
-def oqi(img, tillar, maqsad="uz", masshtab=1.5):
-    """img: RGB numpy massiv -> tarjima qilinadigan Blok ro'yxati."""
-    bolaklar, kul = _parallel(img, tillar, masshtab)
+def oqi(img, tillar, maqsad="uz", masshtab=1.5, qism=False):
+    """img: RGB numpy massiv -> tarjima qilinadigan Blok ro'yxati. qism: img ekranning bir bo'lagi."""
+    bolaklar, kul = _parallel(img, tillar, masshtab, qism)
     par_matn = {}
     for k, s in bolaklar:
         par_matn.setdefault(k, []).extend(x[4] for x in s)

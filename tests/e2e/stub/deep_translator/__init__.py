@@ -5,7 +5,7 @@ J = {"How to learn": "Yangi tilni qanday tezroq o'rganish mumkin",
      "Learning a new": "Yangi tilni o'rganish vaqt talab qiladi, lekin kichik kundalik odatlar katta farq qiladi. Har kuni ertalab qisqa maqolalar o'qing, notanish so'zlarni yozib oling va uxlashdan oldin ularni takrorlang. Bir necha oydan keyin o'qish ancha osonlashganini sezasiz.",
      "Погода": "Bugun ob-havo yaxshi, shuning uchun do'stlar bilan parkka borib, kechgacha sayr qilishga qaror qildik.",
      "Save your": "Oynani yopishdan oldin ishingizni saqlang. Saqlanmagan o'zgarishlar yo'qoladi va ularni keyin tiklab bo'lmaydi.",
-     "Settings": "Sozlamalar", "Downloads": "Yuklab olinganlar", "Privacy and security": "Maxfiylik va xavfsizlik",
+     "Click here": "Hisob sozlamalarini o'zgartirish uchun bosing", "Settings": "Sozlamalar", "Downloads": "Yuklab olinganlar", "Privacy and security": "Maxfiylik va xavfsizlik",
      "Chapter": "Bob: kitob o'qish haqida yana bir foydali abzats", "Search history": "Qidiruv tarixi", "Beautiful": "Tog'lar ustida go'zal quyosh botishi"}
 class GoogleTranslator:
     def __init__(self, **k): pass

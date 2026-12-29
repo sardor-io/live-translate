@@ -78,7 +78,7 @@ def shrift_tanla(bloklar):
     """
     qatorlar = sorted(((q, k) for b in bloklar for q, k in zip(b.sozlar, b.qatorlar)
                        if len(q) >= 3), key=lambda x: x[1][0] - x[1][2])[:20]
-    if not qatorlar:
+    if len(qatorlar) < 4:       # qisqa yozuvlar shriftni ishonchli ajratmaydi
         return ""
     bor, eng = set(QFontDatabase.families()), None
     for oila in ["", *(o for o in OILALAR if o in bor)]:
@@ -97,7 +97,9 @@ def tayyorla(bloklar, oila=""):
     yangi = [b for b in bloklar if not b.olchandi]
     if not yangi:
         return bloklar[0].oila if bloklar else oila
-    oila = oila or shrift_tanla(bloklar)
+    oila = oila or next((b.oila for b in bloklar if b.olchandi), None)
+    if oila is None:
+        oila = shrift_tanla(bloklar)
     for b in yangi:
         b.oila = oila
         o = _olcham(b, QFontMetricsF(_shrift(OLCHOV, oila)))

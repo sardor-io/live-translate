@@ -1,4 +1,5 @@
 """Boshqaruv: hodisa -> yashirish -> ekran tinchishi -> surat -> OCR -> tarjima -> overlay."""
+import copy
 import os
 import signal
 import socket
@@ -52,9 +53,49 @@ def kengaytir(m):
     return n
 
 
-def blok_ozgardi(farq, quti):
+def tegdi(farq, quti):
     x1, y1, x2, y2 = (v // KATAK for v in quti)
-    return bool(farq[y1:y2 + 1, x1:x2 + 1].mean() > 0.15)
+    return bool(farq[y1:y2 + 1, x1:x2 + 1].any())
+
+
+def parcha(img, quti):
+    x1, y1, x2, y2 = quti
+    p = img[y1:y2, x1:x2].astype(np.float32)
+    return p[:, :, 0] * 2 + p[:, :, 1] * 3 + p[:, :, 2]
+
+
+def matn_osha(img, b):
+    """Blokdagi yozuv o'zgarmaganmi. Rang, fon yoki yorqinlik o'zgarishi (sichqoncha ostida) hisobmas.
+
+    Bo'lak-bo'lak solishtiriladi: oynacha abzatsning bir burchagini yopsa ham sezilsin.
+    """
+    a, y = b.iz, parcha(img, b.quti)
+    if a.shape != y.shape:
+        return False
+    kuchlar, mos = [], []
+    for t in range(0, a.shape[0], 24):
+        for l in range(0, a.shape[1], 40):
+            p, q = a[t:t + 24, l:l + 40], y[t:t + 24, l:l + 40]
+            p, q = p - p.mean(), q - q.mean()
+            pp, qq = float((p * p).sum()), float((q * q).sum())
+            kuchlar.append(pp)
+            mos.append(pp > 0 and qq > 0 and abs(float((p * q).sum())) > 0.6 * (pp * qq) ** 0.5)
+    yozuvli = np.array(kuchlar) > 0.15 * max(kuchlar)      # bo'sh bo'laklar hisobga olinmaydi
+    return max(kuchlar) > 0 and bool(np.array(mos)[yozuvli].mean() > 0.9)
+
+
+def ranglash(img, b):
+    """Blok ranglarini hozirgi ekranga moslash. O'zgargan bo'lsa True."""
+    y = copy.copy(b)
+    ocr._ranglar(img, y)
+    if (y.fon, y.rang, y.murakkab) == (b.fon, b.rang, b.murakkab):
+        return False
+    b.fon, b.rang, b.murakkab = y.fon, y.rang, y.murakkab
+    return True
+
+
+def kesishadi(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
 class Boshqaruv(QObject):
@@ -144,7 +185,7 @@ class Boshqaruv(QObject):
                 titroq = titroq * 0.7 + farq * 0.3
             if hozir - max(boshi, self.oxirgi) > 2:
                 farq = farq & (titroq < 0.3)
-            if eski is None or farq.mean() > 0.003:
+            if eski is None or farq.mean() > 0.006:
                 tinch = hozir if eski is not None else max(self.oxirgi + self.cfg.kutish - 0.25,
                                                            hozir - self.cfg.kutish + 0.12)
             elif hozir - tinch >= self.cfg.kutish - 0.02 or hozir - boshi > 6:
@@ -164,9 +205,13 @@ class Boshqaruv(QObject):
         if self.eski and self.eski[2] == ekran and not (
                 ozgargan(self.eski[1], asos) & (True if video is None else ~video)).any():
             bloklar = self.eski[0]          # ekran o'sha: qayta o'qish shart emas
+            for b in bloklar:
+                ranglash(img, b)
         else:
             self.holat.emit("Matn o'qilmoqda...", "ish")
             bloklar = ocr.oqi(img, self.cfg.ocr_tillar, self.cfg.til, self.cfg.ocr_masshtab)
+            for b in bloklar:
+                b.iz = parcha(img, b.quti)
             self.eski = (bloklar, asos, ekran)
         if DEBUG:
             print(f"OCR {time.monotonic() - t0:.2f} s, {len(bloklar)} blok", flush=True)
@@ -185,18 +230,20 @@ class Boshqaruv(QObject):
         finally:
             bekor.set()
 
-    def _tarjima(self, bloklar, bekor, keldi):
+    def _tarjima(self, bloklar, bekor, keldi, jim=False):
+        """jim: ekranning kichik qismi yangilandi, paneldagi holat o'zgarmaydi."""
         joy = {}
         for b in bloklar:
             joy.setdefault(b.matn, []).append(b)
         t0, soni = time.monotonic(), [0]
-        self.holat.emit("Tarjima qilinmoqda...", "ish")
+        if not jim:
+            self.holat.emit("Tarjima qilinmoqda...", "ish")
 
         def har(matn, j):
             for b in joy[matn]:
                 b.tarjima = j
             soni[0] += 1
-            if not bekor.is_set():
+            if not jim and not bekor.is_set():
                 self.holat.emit(f"Tarjima qilinmoqda... {soni[0]}/{len(joy)}", "ish")
 
         tarjimon = self.tarjimon
@@ -212,6 +259,8 @@ class Boshqaruv(QObject):
         # hammasi birdaniga ko'rsatiladi: birin-ketin almashishi o'qishga xalaqit beradi
         keldi.set()
         self.uygon.set()
+        if jim:
+            return
         if soni[0]:
             self.holat.emit(f"Tarjima qilindi ({soni[0]} ta)", "tayyor")
         elif tarjimon.xato:
@@ -220,15 +269,21 @@ class Boshqaruv(QObject):
             self.holat.emit("Tarjima qilinadigan matn topilmadi", "tayyor")
 
     def _kuzat(self, bloklar, en, ekran, asos, v, video, keldi):
-        """Tarjima ekranda: kontent o'zgarguncha kutadi."""
-        qoldi, dog = bloklar, 0
+        """Tarjima ekranda: sahifa almashguncha kutadi, kichik o'zgarishlarni joyida yangilaydi."""
+        qoshimcha = []              # keyin paydo bo'lgan yozuvlar (izoh oynachasi, menyu, xabar)
+        yopiq, tekkan = set(), set()    # ustini boshqa narsa yopgan / hozir o'zgargan bloklar (id)
+        oldingi = korilgan = asos
+
+        def chiz():
+            self.natija.emit(([b for b in bloklar if id(b) not in yopiq] + qoshimcha, en, ekran, v))
+
         while self.faol and not self.tugadi.is_set():
             if self.qayta:
                 self.qayta = False
                 return
             if keldi.is_set():
                 keldi.clear()
-                self.natija.emit((qoldi, en, ekran, v))
+                chiz()
             self.uygon.wait(SORASH if self.suratchi.kwin else 0.1)
             self.uygon.clear()
             if not self.suratchi.kwin:
@@ -241,27 +296,63 @@ class Boshqaruv(QObject):
                     continue
             v2 = self.versiya
             img, e2 = self.suratchi.ol()
+            if e2 != ekran:
+                self.yashirish.emit()
+                return
             m = kichik(img)
             farq = ozgargan(asos, m)
             if video is not None and video.shape == farq.shape:
                 farq &= ~video
-            if e2 != ekran or farq.mean() > 0.04:
-                self.yashirish.emit()
+
+            # tegilgan bloklar: yozuv o'shami (faqat rangi o'zgargan) yoki boshqa narsami
+            yangi_yopiq, yangi_tekkan, ozgardi = set(), set(), False
+            for b in bloklar:
+                t = tegdi(farq, b.quti)
+                if t:
+                    yangi_tekkan.add(id(b))
+                    if not matn_osha(img, b):
+                        yangi_yopiq.add(id(b))
+                        continue
+                if t or id(b) in tekkan:
+                    ozgardi |= ranglash(img, b)
+            if farq.mean() > 0.04 and len(yangi_yopiq) >= 0.4 * len(bloklar):
+                self.yashirish.emit()       # sahifa almashdi yoki aylantirildi
                 return
-            if v2 != v and v2 == self.versiya:
-                v = v2          # aylantirildi, lekin ekran o'sha-o'sha: qayta ko'rsatamiz
-                self.natija.emit((qoldi, en, ekran, v))
-            yangi = [b for b in qoldi if not blok_ozgardi(farq, b.quti)]
-            if len(yangi) != len(qoldi):    # shu joydagi matn o'zgardi
-                qoldi = yangi
-                self.natija.emit((qoldi, en, ekran, v))
-            # kichik, lekin saqlanib qolgan o'zgarish (yangi xabar, menyu): qayta o'qiymiz
-            if farq.mean() > 0.004:
-                if dog and np.abs(dog_m - m).max() < 6:
-                    return
-                dog, dog_m = 1, m
-            else:
-                dog = 0
+            qoldi = [b for b in qoshimcha if matn_osha(img, b)]
+            for b in qoldi:
+                ozgardi |= ranglash(img, b)
+            ozgardi |= yangi_yopiq != yopiq or len(qoldi) != len(qoshimcha)
+            yopiq, tekkan, qoshimcha = yangi_yopiq, yangi_tekkan, qoldi
+            if v2 == self.versiya and (ozgardi or v2 != v):
+                v = v2          # v2 != v: aylantirildi, lekin ekran o'sha-o'sha
+                chiz()
+
+            # tinchigan va hali o'qilmagan yangi joy: faqat o'shani o'qiymiz
+            joy = farq & ~ozgargan(oldingi, m) & ozgargan(korilgan, m)
+            oldingi = m
+            if joy.mean() > 0.003:
+                korilgan = m
+                yangi = self._qism(img, joy, [b for b in bloklar if id(b) not in yopiq] + qoshimcha)
+                if yangi and v == self.versiya:
+                    qoshimcha = qoshimcha + yangi
+                    threading.Thread(target=self._tarjima, daemon=True,
+                                     args=(yangi, self.bekor, keldi, True)).start()
+
+    def _qism(self, img, joy, ochiq):
+        """Ekranning faqat o'zgargan qismini o'qish; joyida turgan bloklar qaytarilmaydi."""
+        ys, xs = np.nonzero(joy.any(axis=1))[0], np.nonzero(joy.any(axis=0))[0]
+        x1, y1, x2, y2 = (int(v) * KATAK for v in (xs[0], ys[0], xs[-1] + 1, ys[-1] + 1))
+        qism = img[y1:y2, x1:x2]
+        t0 = time.monotonic()
+        out = []
+        for b in ocr.oqi(qism, self.cfg.ocr_tillar, self.cfg.til, self.cfg.ocr_masshtab, True):
+            b.iz = parcha(qism, b.quti)
+            b.sur(x1, y1)
+            if not any(kesishadi(b.quti, o.quti) for o in ochiq):
+                out.append(b)
+        if DEBUG:
+            print(f"qism {x2 - x1}x{y2 - y1}: {time.monotonic() - t0:.2f} s, {len(out)} yangi", flush=True)
+        return out
 
     # --- asosiy oqim ---
     def _korsat(self, n):

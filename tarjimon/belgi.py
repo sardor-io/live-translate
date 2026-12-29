@@ -57,7 +57,9 @@ def _kengay(m, n, oq):
 
 def _rangli(p):
     """Bir necha rangdan iborat (matn esa fon -> bitta rang chizig'ida yotadi)."""
-    p = p.reshape(-1, 3).astype(float)
+    p = p.astype(float)
+    # LCD tekislash harf chetini qizil/ko'k qiladi: qo'shni piksellar bilan o'rtachalansa yo'qoladi
+    p = sum(p[:, i:p.shape[1] - 4 + i] for i in range(5)).reshape(-1, 3) / 5
     chet = p - np.median(p, axis=0)
     kuch = (chet ** 2).sum(1)
     if kuch.max() < 900:
@@ -65,6 +67,28 @@ def _rangli(p):
     v = np.linalg.svd(chet, full_matrices=False)[2][0]
     qoldiq = np.sqrt(np.maximum(kuch - (chet @ v) ** 2, 0))
     return bool((qoldiq > 32).mean() > 0.12)
+
+
+def _tola(p, tashqi):
+    """Ichi to'la yirik shakl bormi: harflar ingichka chiziqlardan iborat, unda bunday joy yo'q."""
+    g = p.astype(int).sum(axis=2)
+    # fon keng atrofdan olinadi: yirik "o" teshigi atrofida faqat harfning o'zi bor
+    farq = np.abs(g - np.median(tashqi.astype(int).sum(axis=2)))
+    n = max(5, int(0.5 * len(g)))
+    if farq.max() < 90 or min(g.shape) <= n:
+        return False
+    s = np.pad((farq > farq.max() * 0.5).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    return bool((s[n:, n:] - s[:-n, n:] - s[n:, :-n] + s[:-n, :-n] == n * n).any())
+
+
+def _qatorda(yozuv, x1, y1, x2, y2):
+    """Yonidagi so'z bilan bir chiziqda va bir bo'yda: demak bu ham so'z."""
+    h = y2 - y1
+    yon = yozuv[(yozuv[:, 0] < x2 + h) & (yozuv[:, 2] > x1 - h) & (yozuv[:, 1] < y2) & (yozuv[:, 3] > y1)
+                & ((yozuv[:, 0] >= x2) | (yozuv[:, 2] <= x1))]
+    boy = yon[:, 3] - yon[:, 1]
+    chiziq = np.minimum(np.abs(yon[:, 3] - y2), np.abs(yon[:, 1] - y1)) <= 1 + 0.05 * h
+    return bool((chiziq & (h <= 1.15 * boy + 1) & (boy < 3 * h)).any())
 
 
 def topish(img):
@@ -82,7 +106,11 @@ def topish(img):
     yozuv = q[(boy >= 5) & (boy <= KATTA) & (en >= 3)]
     out = []
     for x1, y1, x2, y2 in q[nomzod].tolist():
-        h = y2 - y1
+        h, w = y2 - y1, x2 - x1
+        # yirik "o" harfining ichki teshigi: o'zidan biroz katta shakl ichida yotadi
+        if ((q[:, 0] < x1) & (q[:, 1] < y1) & (q[:, 2] > x2) & (q[:, 3] > y2)
+                & (en < 3 * w) & (boy < 3 * h)).any():
+            continue
         # o'ng tomondagi shu qatordagi yozuv
         o = yozuv[(yozuv[:, 0] >= x2) & (yozuv[:, 0] < x2 + 4 * h)
                   & (yozuv[:, 1] < y2) & (yozuv[:, 3] > y1)]
@@ -91,8 +119,12 @@ def topish(img):
             oraliq = o[:, 0].min() - x2
             o = o[o[:, 0] < x2 + oraliq + 2.5 * h]
             # belgi yozuvdan ham yuqoriga, ham pastga chiqadi; bosh harf esa asos chizig'ida turadi
-            belgi = oraliq >= max(3, 0.2 * h) and y1 < o[:, 1].min() and y2 > o[:, 3].max()
-        if belgi or _rangli(img[y1:y2, x1:x2]):
+            # (a, o, s kabi dumaloq harflar ham qo'shnisidan 1 px chiqadi, shuning uchun zaxira bor)
+            chiqiq = min(o[:, 1].min() - y1, y2 - o[:, 3].max())
+            belgi = oraliq >= max(3, 0.2 * h) and chiqiq >= max(2, int(0.1 * h))
+        p = img[y1:y2, x1:x2]
+        tashqi = img[max(y1 - h, 0):y2 + h, max(x1 - h, 0):x2 + h]
+        if belgi or (((h >= 14 and _tola(p, tashqi)) or _rangli(p)) and not _qatorda(yozuv, x1, y1, x2, y2)):
             out.append((x1, y1, x2, y2))
     return out
 
