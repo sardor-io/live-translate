@@ -21,16 +21,25 @@ cat > "$A/ekran-tarjima.desktop" <<X
 Type=Application
 Name=Ekran tarjimoni
 Comment=Ekrandagi matnni o'z joyida tarjima qilish (yoqish/o'chirish)
-Exec="$PY" "$D/ekran_tarjima.py"
+Exec="$D/ekran-tarjima"
 Icon=preferences-desktop-locale
 Categories=Utility;
 StartupNotify=false
-X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 Actions=asl;
 
 [Desktop Action asl]
 Name=Asl matn / tarjima
-Exec="$PY" "$D/ekran_tarjima.py" --asl
+Exec="$D/ekran-tarjima" --asl
+X
+# KWin python3 ni Exec bo'yicha qidiradi va birinchi mos yozuvni oladi: python3 faqat shu faylda
+# bo'lishi kerak, shuning uchun yorliq uni bevosita emas, ekran-tarjima skripti orqali chaqiradi
+cat > "$A/ekran-tarjima-ruxsat.desktop" <<X
+[Desktop Entry]
+Type=Application
+Name=Ekran tarjimoni (surat ruxsati)
+Exec=$PY
+NoDisplay=true
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 X
 kbuildsycoca6 >/dev/null 2>&1 || true
 id -nG | grep -qw input || echo "DIQQAT: 'input' guruhida emassiz. sudo usermod -aG input $USER, keyin qayta yuklang."
