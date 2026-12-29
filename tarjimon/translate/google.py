@@ -8,8 +8,8 @@ CHEGARA = 4500   # bitta so'rovdagi belgilar
 class Google:
     nom = "Google"
 
-    def __init__(self, til):
-        self.til = til
+    def __init__(self, cfg, soz=None):
+        self.til = cfg.til
 
     def translate(self, lines):
         qismlar, joriy, uzun = [], [], 0
@@ -32,5 +32,8 @@ class Google:
 
     def izoh(self, e):
         if isinstance(e, TooManyRequests):
-            return "so'rovlar cheklangan (429), keyinroq urinib ko'ring yoki Azure kalitini kiriting"
+            return "so'rovlar cheklangan (429)"
         return f"tarjima ishlamadi ({type(e).__name__})"
+
+    def dam(self, e):
+        return 600 if isinstance(e, TooManyRequests) else 20

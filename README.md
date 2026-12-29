@@ -16,18 +16,23 @@ Tizim sozlamalari → Tezkor tugmalar → Dastur qo'shish → **Ekran tarjimoni*
 Terminaldan: `./ekran-tarjima` va `./ekran-tarjima --asl`.
 
 ## Sozlamalar
-`~/.config/ekran-tarjima/config.toml` (birinchi ishga tushishda yaratiladi, ruxsati 600).
-**Azure (tavsiya, oyiga 2 mln belgi bepul):** portal.azure.com da Translator resursi (Free F0) oching,
-`azure_kalit` va `azure_region` ni yozing. Claude uchun `api_kalit` ga kalitni yozing yoki `ANTHROPIC_API_KEY` ni bering.
-O'zgarishdan keyin dasturni qayta yoqing.
+`./ekran-tarjima --sozlama` yoki tray belgisi → Sozlamalar. "Saqlash" bosilganda ishlab turgan
+dastur yangi sozlamaga o'zi o'tadi.
 
-**Maxfiylik:** ekrandan o'qilgan matn tanlangan xizmatga (Microsoft, Google yoki Anthropic) yuboriladi.
+Tarjima xizmatlari ro'yxatda yuqoridan pastga ishlatiladi: birinchisi ishlamasa keyingisi.
+Boshida bepul Google va MyMemory (`deep-translator`) yoqilgan. "API qo'shish" orqali Azure,
+Google Cloud, Yandex yoki Claude kalitini kiritish mumkin.
+
+Fayl: `~/.config/ekran-tarjima/config.toml` (ruxsati 600, kalitlar shu yerda).
+Yangi xizmat turi qo'shish: `tarjimon/translate/royxat.py` ga bitta yozuv va bitta sinf.
+
+**Maxfiylik:** ekrandan o'qilgan matn tanlangan xizmatga (boshida Google va MyMemory) yuboriladi.
 Parol, bank kabi oynalar ochiqligida o'chirib qo'ying.
 
 ## Muammolar
-- "429": bepul Google vaqtincha cheklagan. Kuting yoki Azure kalitini kiriting.
+- "429": bepul Google vaqtincha cheklagan. Dastur o'zi MyMemory'ga o'tadi. Doimiy yechim: API qo'shish.
 - "libinput ishlamadi": `sudo usermod -aG input $USER`, keyin qayta yuklash.
 - Batafsil log: `TARJIMON_DEBUG=1 ./ekran-tarjima`
 
 ## Sinovlar
-`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py` va `tests/e2e/run.sh` (virtual ekranda, tarmoqsiz).
+`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py`, `tests/test_sozlama.py` va `tests/e2e/run.sh` (virtual ekranda, tarmoqsiz).

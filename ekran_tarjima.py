@@ -2,6 +2,7 @@
 """Ekran tarjimoni. Birinchi chaqiruv yoqadi, ikkinchisi o'chiradi.
 
   ekran_tarjima.py         yoqish / o'chirish
+  ekran_tarjima.py --sozlama  sozlamalar oynasi
   ekran_tarjima.py --asl   asl matn <-> tarjima (dastur yoqilgan bo'lsa)
 """
 import fcntl
@@ -30,6 +31,9 @@ def yubor(buyruq, kutish=3.0):
 
 
 def main():
+    if "--sozlama" in sys.argv[1:]:
+        from tarjimon.sozlama import och
+        return och(lambda: yubor("yangila", 0.2))
     buyruq = "asl" if "--asl" in sys.argv[1:] else "chiq"
     # Qulfni yadro ushlaydi: jarayon qanday tugasa ham o'zi bo'shaydi
     qulf = open(QULF, "w")

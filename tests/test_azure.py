@@ -18,14 +18,14 @@ class H(BaseHTTPRequestHandler):
         except BrokenPipeError: pass
 
 srv = ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
-os.environ["AZURE_TRANSLATOR_URL"] = f"http://127.0.0.1:{srv.server_port}"
+os.environ["TARJIMON_URL_AZURE"] = f"http://127.0.0.1:{srv.server_port}/translate"
 from tarjimon.config import Config
 from tarjimon.translate import Tarjimon
 
 class T(unittest.TestCase):
     def setUp(self):
         sorov.clear(); self.x = []
-        self.t = Tarjimon(Config(azure_kalit="MAXFIY", azure_region="westeurope", timeout=0.4), self.x.append)
+        self.t = Tarjimon(Config(timeout=0.4, xizmatlar=[{"tur": "azure", "kalit": "MAXFIY", "region": "westeurope"}, {"tur": "google"}]), self.x.append)
     def test_ok(self):
         holat["r"] = 200
         self.assertEqual(self.t.tarjima(["one", "two"]), ["UZ one", "UZ two"]); self.t.tarjima(["one"])
@@ -37,7 +37,7 @@ class T(unittest.TestCase):
     def zaxira(self, r, izoh, soni):
         holat["r"] = r; self.assertEqual(self.t.tarjima(["Settings"]), ["Sozlamalar"])
         self.assertIn(izoh, self.x[0]); self.assertNotIn("MAXFIY", str(self.x)); self.assertEqual(len(sorov), soni)
-    def test_401(self): self.zaxira(401, "region", 1)
+    def test_401(self): self.zaxira(401, "kalit", 1)
     def test_403(self): self.zaxira(403, "limit", 1)
     def test_500(self): self.zaxira(500, "500", 2)
     def test_sekin(self): self.zaxira("sekin", "kechikdi", 2)

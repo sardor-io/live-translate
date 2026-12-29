@@ -22,8 +22,8 @@ SXEMA = {
 
 
 class Claude:
-    def __init__(self, cfg):
-        self.model = cfg.claude_model
+    def __init__(self, cfg, soz):
+        self.model, self.kalit = soz.get("model") or "claude-haiku-5-5", soz["kalit"]
         self.nom = f"Claude ({self.model})"
         self.tizim = TIZIM.format(til=TILLAR.get(cfg.til, cfg.til))
         self.cfg, self.client = cfg, None
@@ -35,7 +35,7 @@ class Claude:
         with self.qulf:
             if self.client is None:
                 import anthropic
-                self.client = anthropic.Anthropic(api_key=self.cfg.kalit,
+                self.client = anthropic.Anthropic(api_key=self.kalit,
                                                   timeout=self.cfg.timeout, max_retries=1)
             return self.client
 
@@ -69,3 +69,7 @@ class Claude:
         if isinstance(e, anthropic.APIStatusError):
             return f"API xatosi ({e.status_code})"
         return f"javob yaroqsiz ({type(e).__name__})"
+
+    def dam(self, e):
+        import anthropic
+        return 600 if isinstance(e, (anthropic.AuthenticationError, anthropic.PermissionDeniedError)) else 20

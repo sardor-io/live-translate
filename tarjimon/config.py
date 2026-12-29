@@ -1,26 +1,25 @@
 """Sozlamalar: ~/.config/ekran-tarjima/config.toml (ruxsat 600)."""
+import json
 import os
+import tempfile
 import tomllib
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
-STANDART = """\
-# Ekran tarjimoni sozlamalari. O'zgartirgach dasturni o'chirib qayta yoqing.
-# DIQQAT: azure, google va claude rejimida ekrandagi matn tashqi serverga yuboriladi.
-
-til = "uz"                    # maqsad til
-ocr_tillar = "eng+rus"        # tesseract tillari
-ocr_masshtab = 1.5            # mayda matn uchun kattalashtirish; HiDPI ekranda 1.0 tezroq
-backend = "auto"              # auto | azure | google | claude (auto: azure kaliti bo'lsa azure)
-azure_kalit = ""              # portal.azure.com -> Translator -> Keys and Endpoint
-azure_region = ""             # shu sahifadagi Location/Region, masalan "westeurope"
-claude_model = "claude-haiku-5-5"   # sifatliroq: claude-sonnet-5-6
-api_kalit = ""                # Claude kaliti, yoki ANTHROPIC_API_KEY muhit o'zgaruvchisi
-timeout = 6.0                 # javobni kutish, soniya
-kutish = 0.5                  # ekran shuncha soniya tinch tursa tarjima qilinadi
-rejim = "aralash"             # aralash | almashtirish | quticha
-shrift = ""                   # bo'sh: tizim shrifti
+IZOH = {
+    "til": "maqsad til", "ocr_tillar": "tesseract tillari",
+    "ocr_masshtab": "mayda matn uchun kattalashtirish; HiDPI ekranda 1.0 tezroq",
+    "timeout": "javobni kutish, soniya", "kutish": "ekran shuncha soniya tinch tursa tarjima qilinadi",
+    "rejim": "aralash | almashtirish | quticha", "shrift": "bo'sh: tizim shrifti",
+}
+BOSH = """\
+# Ekran tarjimoni. Bu faylni sozlamalar oynasi yozadi: ekran-tarjima --sozlama
+# DIQQAT: ekrandagi matn yoqilgan tarjima xizmatiga yuboriladi. Bu yerda API kalitlar bor.
 """
+
+
+def _standart_xizmatlar():
+    return [{"tur": "google", "yoqilgan": True}, {"tur": "mymemory", "yoqilgan": True}]
 
 
 @dataclass
@@ -28,26 +27,15 @@ class Config:
     til: str = "uz"
     ocr_tillar: str = "eng+rus"
     ocr_masshtab: float = 1.5
-    backend: str = "auto"
-    azure_kalit: str = ""
-    azure_region: str = ""
-    claude_model: str = "claude-haiku-5-5"
-    api_kalit: str = ""
     timeout: float = 6.0
     kutish: float = 0.5
     rejim: str = "aralash"
     shrift: str = ""
+    # tartib muhim: birinchisi ishlamasa keyingisi
+    xizmatlar: list = field(default_factory=_standart_xizmatlar)
 
-    def __repr__(self):   # kalit logga tushmasin
-        return f"Config(backend={self.backend!r}, til={self.til!r})"
-
-    @property
-    def azure_kaliti(self):
-        return self.azure_kalit or os.environ.get("AZURE_TRANSLATOR_KEY", "")
-
-    @property
-    def kalit(self):
-        return self.api_kalit or os.environ.get("ANTHROPIC_API_KEY", "")
+    def __repr__(self):   # kalitlar logga tushmasin
+        return f"Config(til={self.til!r}, xizmatlar={[x.get('tur') for x in self.xizmatlar]})"
 
 
 def yol():
@@ -55,13 +43,37 @@ def yol():
     return Path(baza) / "ekran-tarjima" / "config.toml"
 
 
+def _qiymat(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    # JSON satri TOML satri sifatida ham yaroqli (DEL belgisidan tashqari)
+    return json.dumps(v.replace("\x7f", ""), ensure_ascii=False) if isinstance(v, str) else repr(v)
+
+
+def saqla(c):
+    q = [BOSH]
+    for f in fields(Config):
+        if f.name != "xizmatlar":
+            q.append(f"{f.name} = {_qiymat(getattr(c, f.name))}  # {IZOH[f.name]}")
+    q.append("\n# Tarjima xizmatlari: yuqoridagisi birinchi ishlatiladi")
+    if not c.xizmatlar:
+        q.append("xizmat = []")
+    for x in c.xizmatlar:
+        q.append("\n[[xizmat]]")
+        q += [f"{k} = {_qiymat(v)}" for k, v in x.items()]
+    p = yol()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    # mkstemp 600 ruxsat beradi; rename bir zumda almashtiradi, fayl chala qolmaydi
+    fd, vaqtincha = tempfile.mkstemp(dir=p.parent, prefix=".config")
+    with os.fdopen(fd, "w") as f:
+        f.write("\n".join(q) + "\n")
+    os.replace(vaqtincha, p)
+
+
 def yukla():
     p = yol()
     if not p.exists():
-        p.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w") as f:
-            f.write(STANDART)
+        saqla(Config())
     if p.stat().st_mode & 0o077:
         p.chmod(0o600)
     try:
@@ -70,10 +82,12 @@ def yukla():
         raise SystemExit(f"{p} da xato: {e}")
     c = Config()
     for f in fields(Config):
-        if f.name in xom:
-            tur = type(getattr(c, f.name))
+        if f.name in xom and f.name != "xizmatlar":
             try:
-                setattr(c, f.name, tur(xom[f.name]))
+                setattr(c, f.name, type(getattr(c, f.name))(xom[f.name]))
             except (TypeError, ValueError):
                 raise SystemExit(f"{p}: '{f.name}' qiymati noto'g'ri")
+    x = xom.get("xizmat")
+    if isinstance(x, list) and all(isinstance(i, dict) for i in x):
+        c.xizmatlar = x
     return c

@@ -3,6 +3,7 @@ import os
 import signal
 import socket
 import subprocess
+import sys
 import threading
 import time
 import traceback
@@ -57,6 +58,7 @@ class Boshqaruv(QObject):
         self.suratchi = Suratchi()
         self.tarjimon = tarjimon or Tarjimon(cfg, self.xabar.emit)
         self.versiya, self.oxirgi = 0, 0.0
+        self.qayta = False          # ekran o'zgarmasa ham qaytadan tarjima qilish
         self.asl = False            # foydalanuvchi asl matnni ko'ryapti
         self.tugadi = threading.Event()
         self.uygon = threading.Event()
@@ -146,6 +148,9 @@ class Boshqaruv(QObject):
         """Tarjima ekranda: kontent o'zgarguncha kutadi."""
         qoldi, dog = bloklar, 0
         while not self.tugadi.is_set():
+            if self.qayta:
+                self.qayta = False
+                return
             self.uygon.wait(SORASH if self.suratchi.kwin else 0.1)
             self.uygon.clear()
             if not self.suratchi.kwin:
@@ -201,8 +206,23 @@ class Boshqaruv(QObject):
     def _buyruq(self, b):
         if b == "asl":
             self.asl_almash()
+        elif b == "yangila":
+            self.yangila()
         elif b == "chiq":
             QApplication.quit()
+
+    def yangila(self):
+        """Sozlamalar oynasi saqlagach: qayta yoqmasdan yangi sozlamalarga o'tish."""
+        try:
+            self.cfg = config.yukla()
+        except SystemExit as e:
+            self.xabar.emit(str(e))
+            return
+        self.xabarlar.clear()
+        self.tarjimon = Tarjimon(self.cfg, self.xabar.emit)
+        self.overlay.q.rejim, self.overlay.q.oila = self.cfg.rejim, self.cfg.shrift
+        self.qayta = True
+        self._hodisa()
 
     def _xabar(self, matn):
         hozir = time.monotonic()
@@ -221,8 +241,8 @@ class Boshqaruv(QObject):
         self.menyu = QMenu()
         self.asl_amal = QAction("Asl matnni ko'rsatish", checkable=True)
         self.asl_amal.triggered.connect(self.asl_almash)
-        soz = QAction("Sozlamalar fayli", self.menyu)
-        soz.triggered.connect(lambda: subprocess.Popen(["xdg-open", str(config.yol())]))
+        soz = QAction("Sozlamalar...", self.menyu)
+        soz.triggered.connect(lambda: subprocess.Popen([sys.executable, sys.argv[0], "--sozlama"]))
         chiq = QAction("O'chirish", self.menyu)
         chiq.triggered.connect(QApplication.quit)
         self.menyu.addActions([self.asl_amal, soz, chiq])

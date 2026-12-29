@@ -33,7 +33,7 @@ from tarjimon.translate import Tarjimon
 class T(unittest.TestCase):
     def setUp(self):
         sorov.clear(); self.x = []
-        self.t = Tarjimon(Config(api_kalit="sk-test-MAXFIY", timeout=0.5), self.x.append)
+        self.t = Tarjimon(Config(timeout=0.5, xizmatlar=[{"tur": "claude", "kalit": "sk-test-MAXFIY"}, {"tur": "google"}]), self.x.append)
     def test_ok_va_kesh(self):
         holat["rejim"] = "ok"
         self.assertEqual(self.t.tarjima(["one", "two", "one"]), ["UZ ONE", "UZ TWO", "UZ ONE"])
@@ -47,6 +47,6 @@ class T(unittest.TestCase):
     def test_timeout(self): self.zaxira("sekin", "kechikdi"); self.assertEqual(len(sorov), 2)
     def test_refusal(self): self.zaxira("refusal", "yaroqsiz")
     def test_kalitsiz(self):
-        t = Tarjimon(Config(backend="claude"), self.x.append)
+        t = Tarjimon(Config(xizmatlar=[{"tur": "claude", "kalit": ""}, {"tur": "google"}]), self.x.append)
         self.assertEqual(t.tarjima(["Settings"]), ["Sozlamalar"])
 unittest.main()

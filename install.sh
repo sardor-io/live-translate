@@ -25,11 +25,15 @@ Exec="$D/ekran-tarjima"
 Icon=preferences-desktop-locale
 Categories=Utility;
 StartupNotify=false
-Actions=asl;
+Actions=asl;sozlama;
 
 [Desktop Action asl]
 Name=Asl matn / tarjima
 Exec="$D/ekran-tarjima" --asl
+
+[Desktop Action sozlama]
+Name=Sozlamalar
+Exec="$D/ekran-tarjima" --sozlama
 X
 # KWin python3 ni Exec bo'yicha qidiradi va birinchi mos yozuvni oladi: python3 faqat shu faylda
 # bo'lishi kerak, shuning uchun yorliq uni bevosita emas, ekran-tarjima skripti orqali chaqiradi
