@@ -2,6 +2,7 @@
 import numpy as np
 
 KICHIK, KATTA = 9, 100          # belgi tomoni, piksel
+YIRIK = 110                     # eng baland yozuv qatori
 KESKIN = 28                     # chet hisoblanadigan rang farqi
 
 
@@ -93,10 +94,10 @@ def _qatorda(yozuv, x1, y1, x2, y2):
 
 def topish(img):
     """Ikonkalar qutilari [(x1, y1, x2, y2)]."""
-    a = img.astype(np.int16)
     m = np.zeros(img.shape[:2], bool)
-    m[:, 1:] |= np.abs(np.diff(a, axis=1)).max(2) > KESKIN
-    m[1:] |= np.abs(np.diff(a, axis=0)).max(2) > KESKIN
+    for yangi, p, r in ((m[:, 1:], img[:, 1:], img[:, :-1]), (m[1:], img[1:], img[:-1])):
+        d = np.maximum(p, r) - np.minimum(p, r)     # uint8'da qoladi: int16'dan ancha tez
+        yangi |= (d[..., 0] > KESKIN) | (d[..., 1] > KESKIN) | (d[..., 2] > KESKIN)
     q = _qismlar(_kengay(_kengay(m, 2, True), 2, False))
     q[:, 2] -= 2
     q[:, 3] -= 2
@@ -156,14 +157,34 @@ def ramkasiz(g):
 
 
 def yozuvlar(g):
-    """Tekislangan suratdagi yozuvga o'xshash qatorlar [(x1, y1, x2, y2)]."""
+    """Tekislangan suratdagi yozuv qatorlari [(x1, y1, x2, y2)]: yonma-yon so'zlar qo'shilgan."""
     m = g < 170
-    q = _qismlar(_kengay(_kengay(m, 8, True), 2, False))
-    q[:, 2] -= 8
+    q = _qismlar(_kengay(_kengay(m, 4, True), 2, False))
+    q[:, 2] -= 4
     q[:, 3] -= 2
     en, boy = q[:, 2] - q[:, 0], q[:, 3] - q[:, 1]
-    q = q[(boy >= 7) & (boy <= 60) & (en >= 16) & (en > 1.3 * boy)]
-    return [t for t in q.tolist() if 0.08 < m[t[1]:t[3], t[0]:t[2]].mean() < 0.65]
+    q = q[(boy >= 3) & (boy <= YIRIK) & (en >= 2)]
+    qator = []
+    faol = []           # hali davom etishi mumkin bo'lgan qatorlar
+    for x1, y1, x2, y2 in q[np.argsort(q[:, 0])].tolist():
+        faol = [t for t in faol if x1 - t[2] < YIRIK]
+        eng = None
+        for t in faol:
+            h = max(t[3] - t[1], y2 - y1)
+            ustma = min(t[3], y2) - max(t[1], y1)
+            if (x1 - t[2] < max(1.6 * h, 6) and ustma > 0.5 * min(t[3] - t[1], y2 - y1)
+                    and max(t[3], y2) - min(t[1], y1) <= YIRIK and (eng is None or t[2] > eng[2])):
+                eng = t
+        if eng:
+            eng[1], eng[2], eng[3] = min(eng[1], y1), max(eng[2], x2), max(eng[3], y2)
+        else:
+            qator.append([x1, y1, x2, y2])
+            faol.append(qator[-1])
+    out = []
+    for x1, y1, x2, y2 in qator:
+        if y2 - y1 >= 6 and x2 - x1 >= 8 and 0.06 < m[y1:y2, x1:x2].mean() < 0.7:
+            out.append((x1, y1, x2, y2))
+    return out
 
 
 def yashir(kul, qutilar):

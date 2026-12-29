@@ -10,10 +10,11 @@ from PIL import Image, ImageFilter
 from . import belgi, filtr
 
 SOZ_CONF = 50
+SHOVQIN = 15
 BOLAK = max(1, min(4, (os.cpu_count() or 2) // 2))   # parallel tesseract jarayonlari
-ZICH = 0.02                                          # keskin o'tishlar ulushi
-QOLGAN = 60                                          # ikkinchi marta o'qiladigan joylar chegarasi
-USTMA = 48                                           # bo'laklar ustma-ustligi, piksel
+SHUBHALI = 75                                        # so'z ishonchi bundan past bo'lsa qayta o'qiladi
+QOLGAN = 60                                          # qayta o'qiladigan qatorlar chegarasi
+QATOR_CHEGARA = 400                                  # fotosuratda soxta qatorlar ko'payib ketmasin
 # har bir jarayon bitta oqimda: o'zaro talashish parallel ishni sekinlashtiradi
 os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 
@@ -57,7 +58,7 @@ class Blok:
 _YAKKA = set("aioAIO") | set("авикосуяоАВИКОСУЯ")      # bir harfli haqiqiy so'zlar
 
 
-_OXSHASH = dict(zip("авеикмнорстухАВЕКМНОРСТХУ", "aBeukmhopctyxABEKMHOPCTXY")) | {"с": "c", "т": "t"}
+_OXSHASH = dict(zip("авеикмнорстухАВЕКМНОРСТХУ", "aBeukmhopctyxABEKMHOPCTXY")) | {"с": "c", "т": "m"}
 
 
 def _kirill(t):
@@ -66,12 +67,12 @@ def _kirill(t):
     return sum("\u0400" <= c <= "\u04ff" for c in harf) * 2 > len(harf)
 
 
-def _alifbo(sozlar):
+def _alifbo(sozlar, lotin=False):
     """Lotincha qatorda kirillcha o'qilgan "а", "о" kabi bir xil ko'rinishli so'zlarni tuzatish."""
-    if len(sozlar) < 2 or _kirill(" ".join(s[4] for s in sozlar)):
+    if not lotin and (len(sozlar) < 2 or _kirill(" ".join(s[4] for s in sozlar))):
         return sozlar
     return [(*s[:4], "".join(_OXSHASH[c] for c in s[4]), *s[5:])
-            if s[4] and all(c in "аеорсухАВЕКМНОРСТХУ" for c in s[4]) else s for s in sozlar]
+            if s[4] and all(c in "аеорстухАВЕКМНОРСТХУ" for c in s[4]) else s for s in sozlar]
 
 
 def _chet_tozala(sozlar):
@@ -82,41 +83,49 @@ def _chet_tozala(sozlar):
         s, qolgan = sozlar[0], sozlar[1:]
         harf = [c for c in s[4] if c.isalnum()]
         if harf:
-            if not qolgan or len(harf) > 2 or len(s[4]) > 3 or s[4][0].isdigit():
+            if (not qolgan or len(harf) > 2 or len(s[4]) > 3 or s[4].strip(".,:)(").isdigit()
+                    or (s[4][0].isdigit() and s[5] > 85)):
                 break
             h = float(np.median([x[3] - x[1] for x in qolgan]))
             boshqa = _kirill(s[4]) != _kirill(" ".join(x[4] for x in qolgan))
-            yakka = len(harf) == 1 and harf[0] not in _YAKKA
+            yakka = len(harf) == 1 and harf[0] not in _YAKKA     # "Q Search", "3% Settings"
             uzoq = qolgan[0][0] - s[2] > 0.7 * h        # oddiy so'z oralig'idan keng
             if not (boshqa or yakka or uzoq):
                 break
         sozlar = qolgan
+    if sozlar and (t := sozlar[-1][4])[-1] in "]|)" and not any(c in s[4] for s in sozlar for c in "[|("):
+        sozlar = [*sozlar[:-1], (*sozlar[-1][:4], t[:-1], sozlar[-1][5])]      # tugma cheti
     return sozlar
 
 
-def _bolaklar(d, kesik=None):
+def _bolaklar(d):
     """Tesseract so'zlari -> qator bo'laklari (ustun/menyu oralig'ida bo'linadi)."""
     qatorlar = {}
     for i, w in enumerate(d["text"]):
-        if w.strip() and float(d["conf"][i]) > SOZ_CONF:
+        if w.strip() and float(d["conf"][i]) > SHOVQIN:
             k = (d["block_num"][i], d["par_num"][i], d["line_num"][i])
             x, y = d["left"][i], d["top"][i]
-            if kesik and (min(x, y) <= 1 or x + d["width"][i] >= kesik[1] - 1
-                          or y + d["height"][i] >= kesik[0] - 1):
-                continue        # surat chetida yarmi kesilgan so'z
             qatorlar.setdefault(k, []).append(
                 (x, y, x + d["width"][i], y + d["height"][i], w, float(d["conf"][i])))
     out = []
-    for k, sozlar in qatorlar.items():
+    for sozlar in qatorlar.values():
+        # noaniq so'z faqat gap o'rtasida qoldiriladi: tashlansa gap ikkiga bo'linardi
+        while sozlar and sozlar[0][5] <= SOZ_CONF:
+            sozlar = sozlar[1:]
+        while sozlar and sozlar[-1][5] <= SOZ_CONF:
+            sozlar = sozlar[:-1]
+        if not sozlar:
+            continue
+
         h = float(np.median([s[3] - s[1] for s in sozlar]))
         joriy = [sozlar[0]]
         for s in sozlar[1:]:
             if s[0] - joriy[-1][2] > 2.3 * h:
-                out.append((k[:2], joriy))
+                out.append(joriy)
                 joriy = []
             joriy.append(s)
-        out.append((k[:2], joriy))
-    return [(k, t) for k, s in out if (t := _chet_tozala(_alifbo(s)))]
+        out.append(joriy)
+    return [t for s in out if (t := _chet_tozala(_alifbo(s)))]
 
 
 def _quti(sozlar):
@@ -131,7 +140,7 @@ def _yigish(bolaklar):
     solishtiriladi. Menyu va ro'yxat bandlari alohida qoladi: keyingi qator kichik harfdan
     boshlansa yoki oldingi qator to'lib o'ralgan bo'lsagina davomi hisoblanadi.
     """
-    q_h = [(s, _quti(s), float(np.median([w[3] - w[1] for w in s]))) for _, s in bolaklar]
+    q_h = [(s, _quti(s), float(np.median([w[3] - w[1] for w in s]))) for s in bolaklar]
     q_h.sort(key=lambda x: x[1][1])
     guruh = []      # {"q": [(so'zlar, quti, h)], "oraliq": qator oralig'i}
     for s, q, h in q_h:
@@ -240,13 +249,13 @@ def _ranglar(img, b):
     b.markaz = len(b.qatorlar) == 1 and 6 < o < uz - 4 and 6 < l < uz - 4 and abs(o - l) <= max(6, 0.35 * h)
 
 
-def _tesseract(rasm, tillar, k, y0, sozlama=""):
+def _tesseract(rasm, tillar, k):
     if k != 1:      # mayda interfeys matni kattalashtirilsa aniqroq o'qiladi
         rasm = rasm.resize((round(rasm.width * k), round(rasm.height * k)), Image.BICUBIC)
-    d = pytesseract.image_to_data(rasm, lang=tillar, config=sozlama, output_type=pytesseract.Output.DICT)
+    d = pytesseract.image_to_data(rasm, lang=tillar, config="--psm 6",
+                                  output_type=pytesseract.Output.DICT)
     for c in ("left", "top", "width", "height"):
         d[c] = [round(v / k) for v in d[c]]
-    d["top"] = [v + y0 for v in d["top"]]
     return d
 
 
@@ -262,107 +271,100 @@ def _tekisla(rasm):
     return Image.fromarray((255 - np.minimum(farq * 2, 255)).astype(np.uint8))
 
 
-def _bolak_soni(g):
-    """Siyrak ekranda ko'p jarayon ochish foyda bermaydi (o'lchangan)."""
-    zichlik = (np.abs(np.diff(g[::2].astype(np.int16), axis=1)) > 40).mean()
-    return BOLAK if zichlik > ZICH else min(BOLAK, 2)
+def _varaq(g, qatorlar, tillar, k, boy=0):
+    """Qatorlarni bitta varaqqa ustma-ust terib o'qish: ([(qator, so'zlar)], shubhali qatorlar).
 
-
-def _kesimlar(g, n):
-    """Ekranni n ta gorizontal bo'lakka bo'lish: iloji boricha matnsiz qatorlardan."""
-    H = g.shape[0]
-    shovqin = np.abs(np.diff(g[:, ::2].astype(np.int16), axis=1)).sum(axis=1)
-    out = [0]
-    for i in range(1, n):
-        a, b = int(H * i / n - H / n / 4), int(H * i / n + H / n / 4)
-        out.append(a + int(np.argmin(shovqin[a:b])))
-    return out + [H]
-
-
-def _qolganlar(g, out, tillar, k, kesik):
-    """Tesseract tashlab ketgan yoki yomon o'qigan yozuvlar bitta suratga terilib, qayta o'qiladi.
-    Yangilari qo'shilgan to'liq ro'yxatni qaytaradi."""
-    oqilgan = np.zeros(g.shape, bool)
-    for _, sozlar in out:
-        if sum(s[5] for s in sozlar) < 80 * len(sozlar):
-            continue            # shubhali o'qilgan: yana bir urinib ko'ramiz
-        x1, y1, x2, y2 = _quti(sozlar)
-        oqilgan[max(y1, 0):y2, max(x1, 0):x2] = True
-    joy = [q for q in belgi.yozuvlar(g) if oqilgan[q[1]:q[3], q[0]:q[2]].mean() < 0.3]
-    joy = sorted(joy, key=lambda q: q[0] - q[2])[:QOLGAN]
-    if not joy:
-        return out
-    CH = 14         # har bir yozuv atrofidagi oq joy
-    en = max(q[2] - q[0] for q in joy) + 2 * CH
-    varaq = np.full((sum(q[3] - q[1] + CH for q in joy) + CH, en), 255, np.uint8)
-    y, orin = CH, []
-    for x1, y1, x2, y2 in joy:
-        varaq[y:y + y2 - y1, CH:CH + x2 - x1] = g[y1:y2, x1:x2]
-        orin.append((y - CH // 2, y + y2 - y1 + CH // 2, x1 - CH, y1 - y))
-        y += y2 - y1 + CH
-    d = _tesseract(Image.fromarray(varaq), tillar, k, 0, "--psm 6")
-    yangi = []
-    for _, sozlar in _bolaklar(d):
-        q = _quti(sozlar)
-        # bu joylarda rasm bo'lagi ham bo'lishi mumkin: faqat aniq o'qilgani olinadi
-        if min(s[5] for s in sozlar) < 80:
-            continue
-        for i, (a, b, dx, dy) in enumerate(orin):
-            if a <= (q[1] + q[3]) / 2 < b:
-                s2 = [(s[0] + dx, s[1] + dy, s[2] + dx, s[3] + dy, *s[4:]) for s in sozlar]
-                t = _quti(s2)
-                if not kesik or (min(t[:2]) > 1 and t[2] < kesik[1] - 1 and t[3] < kesik[0] - 1):
-                    yangi.append(((("q", i), 0), s2))
+    k: kattalashtirish; boy berilsa har qator shu balandlikka keltiriladi.
+    """
+    CH = 12 if not boy else 16
+    qism, orin, y = [], [], CH
+    for q in qatorlar:
+        x1, y1, x2, y2 = q
+        r = Image.fromarray(g[y1:y2, x1:x2])
+        m = min(max(boy / (y2 - y1), 0.7), 2.2) if boy else 1
+        if m != 1:
+            r = r.resize((max(round(r.width * m), 1), max(round(r.height * m), 1)), Image.BICUBIC)
+        qism.append((r, y))
+        orin.append((y - CH / 2, y + r.height + CH / 2, y, m, q))
+        y += r.height + CH
+    varaq = Image.new("L", (max(r.width for r, _ in qism) + 2 * CH, y), 255)
+    for r, t in qism:
+        varaq.paste(r, (CH, t))
+    d = _tesseract(varaq, tillar, 1 if boy else k)
+    out, shubha = [], {q for *_, q in orin}
+    aniq = {}
+    for w, c, t, h in zip(d["text"], d["conf"], d["top"], d["height"]):
+        if any(x.isalnum() for x in w):
+            for t1, t2, _, _, q in orin:
+                if t1 <= t + h / 2 < t2:
+                    aniq[q] = min(aniq.get(q, 100), float(c))
+                    break
+    shubha -= {q for q, c in aniq.items() if c >= SHUBHALI}
+    for sozlar in _bolaklar(d):
+        a = _quti(sozlar)
+        for t1, t2, t, m, q in orin:
+            if t1 <= (a[1] + a[3]) / 2 < t2:
+                out.append((q, [(round((s[0] - CH) / m) + q[0], round((s[1] - t) / m) + q[1],
+                                 round((s[2] - CH) / m) + q[0], round((s[3] - t) / m) + q[1], *s[4:])
+                                for s in sozlar]))
                 break
-    def ustida(s):
-        a = _quti(s)
-        for _, t in yangi:
-            b = _quti(t)
-            if a[0] < b[2] and b[0] < a[2] and b[1] < (a[1] + a[3]) / 2 < b[3]:
-                return True
-        return False
-
-    return [x for x in out if not ustida(x[1])] + yangi
+    return out, shubha
 
 
-def _parallel(img, tillar, k, qism=False):
-    """(qator bo'laklari [((bo'lak, blok, abzats), so'zlar)], ikonkalari yashirilgan kulrang surat)."""
-    # kulrang: rangli suratda tesseract qora fondagi matnni tashlab ketadi
+def _oqish(img, tillar, k, qism=False):
+    """(o'qilgan qatorlar, ikonkalari yashirilgan kulrang surat).
+
+    Qatorlarni o'zimiz topib, ixcham varaqlarda parallel o'qitamiz: sahifa tuzilishini
+    tesseract'ning o'zi tahlil qilganidan ikki baravar tez va yozuv tushib qolmaydi.
+    """
     # ikonkalar yashiriladi: harf deb o'qilmasin va yozuv balandligini buzmasin
-    g = belgi.yashir(np.asarray(Image.fromarray(img).convert("L")), belgi.topish(img))
-    kul = g
-    g = belgi.ramkasiz(np.asarray(_tekisla(Image.fromarray(g))))
-    rasm = Image.fromarray(g)
-    n = _bolak_soni(g)
-    chet = _kesimlar(g, n)
-
-    def ish(i):
-        # bo'laklar bir oz ustma-ust; qator markazi qaysi bo'lakda bo'lsa, o'sha oladi
-        a, b = max(chet[i] - USTMA, 0), min(chet[i + 1] + USTMA, rasm.height)
-        d = _tesseract(rasm.crop((0, a, rasm.width, b)), tillar, k, a)
-        out = []
-        for (blok, par), s in _bolaklar(d, img.shape if qism else None):
-            q = _quti(s)
-            if chet[i] <= (q[1] + q[3]) / 2 < chet[i + 1]:
-                out.append((((i, blok), par), s))
-        return out
+    kul = belgi.yashir(np.asarray(Image.fromarray(img).convert("L")), belgi.topish(img))
+    g = belgi.ramkasiz(np.asarray(_tekisla(Image.fromarray(kul))))
+    qatorlar = sorted(belgi.yozuvlar(g), key=lambda q: q[0] - q[2])[:QATOR_CHEGARA]
+    if not qatorlar:
+        return [], kul
+    uzunlik = sum(q[2] - q[0] + 120 for q in qatorlar)
+    n = max(1, min(BOLAK, round(uzunlik / 1500)))
+    varaqlar, tola = [[] for _ in range(n)], [0] * n
+    for q in qatorlar:                      # eng bo'sh varaqqa: hammasi bir vaqtda tugasin
+        i = tola.index(min(tola))
+        varaqlar[i].append(q)
+        tola[i] += q[2] - q[0] + 120
 
     with ThreadPoolExecutor(n) as p:
-        out = [x for q in p.map(ish, range(n)) for x in q]
-    return _qolganlar(g, out, tillar, k, img.shape if qism else None), kul
+        out, shubha = [], set()
+        for a, b in p.map(lambda v: _varaq(g, v, tillar, k), varaqlar):
+            out += a
+            shubha |= b
+        # o'qilmagan yoki shubhali qatorlar boshqa o'lchamda yana bir marta
+        def ball(qismlar):      # ko'proq harfni ishonchliroq o'qigani yutadi
+            return sum((x[5] - SOZ_CONF) * len(x[4]) for s in qismlar for x in s)
+
+        yomon = [q for q in qatorlar if q in shubha and q[2] - q[0] >= 16][:QOLGAN]
+        if yomon:
+            m = min(n, max(1, len(yomon) // 12))
+            qayta = {}
+            for v, _ in p.map(lambda i: _varaq(g, yomon[i::m], tillar, k, 36), range(m)):
+                for q, s in v:
+                    qayta.setdefault(q, []).append(s)
+            for q, yangi in qayta.items():
+                if ball(yangi) > ball(s for t, s in out if t == q):
+                    out = [x for x in out if x[0] != q] + [(q, s) for s in yangi]
+    sozlar = [s for _, s in out]
+    # lotincha sahifadagi yakka "Ноте" aslida "Home"
+    if not _kirill(" ".join(x[4] for s in sozlar for x in s)):
+        sozlar = [_alifbo(s, True) for s in sozlar]
+    if qism:        # surat chetida yarmi kesilgan so'zlar tashlanadi
+        H, W = g.shape
+        sozlar = [t for s in sozlar if (t := [x for x in s if min(x[:2]) > 1 and x[2] < W - 1 and x[3] < H - 1])]
+    return sozlar, kul
 
 
 def oqi(img, tillar, maqsad="uz", masshtab=1.5, qism=False):
     """img: RGB numpy massiv -> tarjima qilinadigan Blok ro'yxati. qism: img ekranning bir bo'lagi."""
-    bolaklar, kul = _parallel(img, tillar, masshtab, qism)
-    par_matn = {}
-    for k, s in bolaklar:
-        par_matn.setdefault(k, []).extend(x[4] for x in s)
-    ozbek = {k for k, m in par_matn.items() if filtr.ozbekcha(" ".join(m))} \
-        if maqsad == "uz" else set()
-
+    qatorlar_, kul = _oqish(img, tillar, masshtab, qism)
     bloklar = []
-    for qatorlar in _yigish([b for b in bolaklar if b[0] not in ozbek]):
+    for qatorlar in _yigish(qatorlar_):
         sozlar = [s for q in qatorlar for s in q]
         matn = " ".join(s[4] for s in sozlar)
         conf = sum(s[5] for s in sozlar) / len(sozlar)
