@@ -21,11 +21,19 @@ os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 class Blok:
     matn: str
     qatorlar: list            # [(x1, y1, x2, y2), ...] asl qatorlar
-    px: float                 # taxminiy shrift o'lchami
+    sozlar: list              # har qator uchun [(x1, y1, x2, y2, so'z, ishonch), ...]
+    px: float = 14.0          # asl shrift o'lchami (joylash.tayyorla aniqlaydi)
+    qalin: bool = False
+    siyoh: float = 0.0        # birinchi qator qutisining bo'yalgan ulushi
+    markaz: bool = False      # matn tugma kabi joyning o'rtasida turibdi
+    olchandi: bool = False
+    oila: str = ""
     fon: tuple = (255, 255, 255)
     rang: tuple = (0, 0, 0)
     murakkab: bool = False    # fon bir xil emas
-    ong: int = 0              # matnni o'ngga shu x gacha kengaytirish mumkin
+    chap: int = 0             # matn atrofidagi bo'sh joy chegaralari
+    ong: int = 0
+    past: int = 0
     tarjima: str = ""
     conf: float = 0.0
     quti: tuple = field(init=False)
@@ -58,13 +66,6 @@ def _bolaklar(d):
     return out
 
 
-def _px(matn, h):
-    """Qator qutisi balandligidan shrift o'lchami: qutida qaysi harflar borligiga bog'liq."""
-    past = any(c in "gjpqyQруцщфдЩЦД,;()[]" for c in matn)
-    baland = any(c.isupper() or c.isdigit() or c in "bdfhklтйёбt" for c in matn)
-    return h / ((0.74 if baland else 0.55) + (0.2 if past else 0.0))
-
-
 def _quti(sozlar):
     return (min(s[0] for s in sozlar), min(s[1] for s in sozlar),
             max(s[2] for s in sozlar), max(s[3] for s in sozlar))
@@ -73,30 +74,67 @@ def _quti(sozlar):
 def _yigish(bolaklar):
     """Ketma-ket qatorlarni abzatsga birlashtirish.
 
-    Qator keyingisiga faqat "o'ralgan" bo'lsa qo'shiladi: keyingi qatorning birinchi
-    so'zi unga sig'mas edi. Menyu va ro'yxat bandlari alohida qoladi.
+    Ustunlar aralash kelishi mumkin, shuning uchun qator chap cheti mos eng yaqin guruhga
+    solishtiriladi. Menyu va ro'yxat bandlari alohida qoladi: keyingi qator kichik harfdan
+    boshlansa yoki oldingi qator to'lib o'ralgan bo'lsagina davomi hisoblanadi.
     """
-    ong = {}
-    for (blok, _), s in bolaklar:
-        ong[blok] = max(ong.get(blok, 0), _quti(s)[2])
-    guruh = []      # [blok, qatorlar, qator oralig'i]
-    for (blok, _), s in bolaklar:
-        q = _quti(s)
-        if guruh:     # tesseract bitta abzatsni ikki blokka bo'lishi mumkin
-            oldingi, oraliq = guruh[-1][1][-1], guruh[-1][2]
-            o = _quti(oldingi)
-            h1, h2 = (float(np.median([w[3] - w[1] for w in x])) for x in (oldingi, s))
-            h, qadam = max(h1, h2), (q[1] + q[3] - o[1] - o[3]) / 2
-            if (abs(o[0] - q[0]) < 1.5 * h and 0.8 * h < qadam < 2.2 * h
-                    and (oraliq is None or abs(qadam - oraliq) < 0.3 * h)
-                    and min(h1, h2) > 0.6 * h
-                    and o[2] - o[0] > 12 * h
-                    and o[2] + (s[0][2] - s[0][0]) + 0.8 * h > max(ong[blok], ong[guruh[-1][0]])):
-                guruh[-1][1].append(s)
-                guruh[-1][2] = qadam
+    q_h = [(s, _quti(s), float(np.median([w[3] - w[1] for w in s]))) for _, s in bolaklar]
+    q_h.sort(key=lambda x: x[1][1])
+    guruh = []      # {"q": [(so'zlar, quti, h)], "oraliq": qator oralig'i}
+    for s, q, h in q_h:
+        eng = None
+        for g in reversed(guruh[-40:]):
+            _, o, h1 = g["q"][-1]
+            H = max(h, h1)
+            qadam = (q[1] + q[3] - o[1] - o[3]) / 2
+            if (abs(o[0] - q[0]) < 1.2 * H and 0.8 * H < qadam < 2.2 * H
+                    and (g["oraliq"] is None or abs(qadam - g["oraliq"]) < 0.3 * H)
+                    and min(h, h1) > 0.6 * H and o[2] - o[0] > 10 * H):
+                eng = (g, o, H, qadam)
+                break
+        if eng:
+            g, o, H, qadam = eng
+            ustun = [x[1][2] for x in q_h if abs(x[1][0] - q[0]) < 1.2 * H
+                     and abs(x[1][1] - q[1]) < 12 * H]
+            boshi, oxiri = s[0][4], g["q"][-1][0][-1][4]
+            davomi = boshi[:1].islower() and oxiri[-1] not in ".!?"
+            oralgan = o[2] + (s[0][2] - s[0][0]) + 0.8 * H > max(ustun) and qadam < 1.9 * H
+            if davomi or oralgan:
+                g["q"].append((s, q, h))
+                g["oraliq"] = qadam
                 continue
-        guruh.append([blok, [s], None])
-    return [g[1] for g in guruh]
+        guruh.append({"q": [(s, q, h)], "oraliq": None})
+    return [[x[0] for x in g["q"]] for g in guruh]
+
+
+def _aniq(g, q):
+    """Qator qutisini haqiqiy harf chegarasigacha aniqlash (g: kulrang surat)."""
+    x1, y1, x2, y2 = q
+    H, W = g.shape
+    # tesseract ba'zan qutini bir necha piksel katta yoki kichik beradi
+    a, c, d, e = max(x1 - 2, 0), max(y1 - 3, 0), min(x2 + 2, W), min(y2 + 3, H)
+    z = g[c:e, a:d].astype(np.int16)
+    if z.size == 0:
+        return q
+    farq = np.abs(z - np.median(z))
+    kuch = farq.max()
+    if kuch < 40:
+        return q
+    siyoh = farq > kuch * 0.45
+    qator = siyoh.sum(axis=1)
+    if qator.max() > 0.9 * siyoh.shape[1]:      # chiziq yoki tugma cheti aralashgan
+        return q
+    ys, xs = np.nonzero(qator)[0], np.nonzero(siyoh.any(axis=0))[0]
+    # harflar yadrosidan boshlab uzluksiz qatorlar: tagidagi chiziq va qo'shni yozuv kirmasin
+    m = int(np.argmax(qator))
+    t = b = m
+    while t > 0 and qator[t - 1] > 0:
+        t -= 1
+    while b < len(qator) - 1 and qator[b + 1] > 0:
+        b += 1
+    if b - t < 0.5 * (y2 - y1) or not len(ys):
+        return q
+    return (a + int(xs[0]), c + t, a + int(xs[-1]) + 1, c + b + 1)
 
 
 def _ranglar(img, b):
@@ -121,12 +159,32 @@ def _ranglar(img, b):
     else:
         b.rang = (0, 0, 0) if sum(b.fon) > 380 else (255, 255, 255)
 
-    b.ong = x2
-    if not b.murakkab:
-        chet = min(W, x2 + max(int((x2 - x1) * 1.0), 120))
-        yol = np.abs(img[y1:y2, x2 + 2:chet].astype(int) - fon).max(axis=2)
-        band = np.nonzero((yol > 24).any(axis=0))[0] if yol.size else []
-        b.ong = max(x2, (x2 + 2 + int(band[0]) - 8) if len(band) else chet - 8)
+    # siyoh ulushi: asl yozuv qalinmi, joylash.tayyorla shu bilan solishtiradi
+    a, c, d, e = b.qatorlar[0]
+    rang = np.array(b.rang, int) - np.array(b.fon, int)
+    if (kv := int((rang * rang).sum())) > 0:
+        q = (img[c:e, a:d].astype(int) - np.array(b.fon, int)) @ rang / kv
+        b.siyoh = float(np.clip(q, 0, 1).mean())
+
+    b.chap, b.ong, b.past = x1, x2, y2
+    if b.murakkab:
+        return
+    f = np.array(b.fon, int)
+
+    def boshi(yol, oq):
+        """Fondan farq qiladigan birinchi ustun/qatorgacha masofa."""
+        d = np.abs(yol.astype(int) - f).max(axis=2)
+        # yo aniq belgi, yo butun bo'y bo'ylab och chiziq (kartochka cheti)
+        band = np.nonzero((d > 24).any(axis=oq) | ((d > 5).mean(axis=oq) > 0.8))[0]
+        return int(band[0]) if len(band) else yol.shape[1 - oq]
+
+    uz, h = max(x2 - x1, 160), y2 - y1
+    o = boshi(img[y1:y2, x2 + 2:min(W, x2 + uz)], 0)
+    l = boshi(img[y1:y2, max(0, x1 - uz):max(0, x1 - 2)][:, ::-1], 0)
+    b.ong, b.chap = max(x2, x2 + 2 + o - 8), min(x1, x1 - 2 - l + 8)
+    b.past = max(y2, y2 + 2 + boshi(img[y2 + 2:min(H, y2 + 6 * 24), x1:x2], 1) - 5)
+    # ikki tomonda ham chegara bor va masofa teng: tugma yoki yorliq
+    b.markaz = len(b.qatorlar) == 1 and 6 < o < uz - 4 and 6 < l < uz - 4 and abs(o - l) <= max(6, 0.35 * h)
 
 
 def _tesseract(rasm, tillar, k, y0):
@@ -188,6 +246,7 @@ def oqi(img, tillar, maqsad="uz", masshtab=1.5):
     ozbek = {k for k, m in par_matn.items() if filtr.ozbekcha(" ".join(m))} \
         if maqsad == "uz" else set()
 
+    kul = np.asarray(Image.fromarray(img).convert("L"))
     bloklar = []
     for qatorlar in _yigish([b for b in bolaklar if b[0] not in ozbek]):
         sozlar = [s for q in qatorlar for s in q]
@@ -195,10 +254,8 @@ def oqi(img, tillar, maqsad="uz", masshtab=1.5):
         conf = sum(s[5] for s in sozlar) / len(sozlar)
         if filtr.axlat(matn, conf) or (maqsad == "uz" and filtr.ozbekcha(matn)):
             continue
-        qutilar = [_quti(q) for q in qatorlar]
-        px = float(np.median([_px(" ".join(s[4] for s in q), k[3] - k[1])
-                              for q, k in zip(qatorlar, qutilar)]))
-        b = Blok(matn, qutilar, max(px, 9), conf=conf)
+        qutilar = [_aniq(kul, _quti(q)) for q in qatorlar]
+        b = Blok(matn, qutilar, qatorlar, conf=conf)
         _ranglar(img, b)
         bloklar.append(b)
     return bloklar

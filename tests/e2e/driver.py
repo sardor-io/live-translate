@@ -69,7 +69,7 @@ R = Path(os.environ["XDG_RUNTIME_DIR"]); ok("soket qolmadi", not (R / "ekran-tar
 ok("libinput qolmadi", subprocess.run(["pgrep", "-f", f"^cat {fifo}"]).returncode != 0)
 cfgp = Path(os.environ["XDG_CONFIG_HOME"]) / "ekran-tarjima/config.toml"; ok("config ruxsati 600", oct(cfgp.stat().st_mode)[-3:] == "600")
 os.environ["FAKE_GOOGLE_FAIL"] = "1"; app = subprocess.Popen(APP, stdout=open(T / "app2.log", "w"), stderr=subprocess.STDOUT)
-time.sleep(1.2); subprocess.run(APP + ["--asl"]); kut(lambda: "MyMemory xatosi" in (T / "app2.log").read_text(), 8); ok("429 da ogohlantiradi va tirik", "429" in (T / "app2.log").read_text() and app.poll() is None)
+time.sleep(1.2); subprocess.run(APP + ["--asl"]); kut(lambda: "kunlik bepul limit" in (T / "app2.log").read_text(), 8); ok("429 da ogohlantiradi va tirik", "429" in (T / "app2.log").read_text() and app.poll() is None)
 time.sleep(.5); save("6_xato")
 for _ in range(5): subprocess.Popen(APP, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(.1)
 time.sleep(4); app.poll(); n = subprocess.run(["pgrep", "-cf", f"^{PY} {ROOT}/ekran_tarjima.py"], capture_output=True, text=True).stdout.strip()

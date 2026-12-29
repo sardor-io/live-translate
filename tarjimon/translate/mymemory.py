@@ -1,4 +1,4 @@
-"""MyMemory (bepul, deep-translator). Har matn alohida so'rov, shuning uchun parallel."""
+"""MyMemory (bepul, deep-translator). Matnlar 480 belgilik paketlarda, parallel."""
 import html
 import re
 import threading
@@ -38,32 +38,51 @@ class MyMemory:
     def __init__(self, cfg, soz=None):
         self.til = cfg.til
 
-    def _bitta(self, t):
-        m = _manba(t)
-        if m == self.til:
-            return t
-        tr = MyMemoryTranslator(source=KODLAR[m], target=KODLAR.get(self.til, self.til))
-        j = " ".join(html.unescape(tr.translate(b) or "") for b in _bolak(t))
+    def _sorov(self, matn, manba):
+        tr = MyMemoryTranslator(source=KODLAR[manba], target=KODLAR.get(self.til, self.til))
+        j = html.unescape(tr.translate(matn) or "")
         if "MYMEMORY WARNING" in j.upper():     # limit xabari tarjima o'rnida keladi
             raise TooManyRequests()
         return j
 
-    def translate(self, lines, har=lambda t, j: None, bekor=None):
-        toxta = threading.Event()
+    def _paket(self, manba, matnlar):
+        """Bir nechta qisqa matn bitta so'rovda, yangi qator bilan ajratilgan."""
+        if len(matnlar) > 1:
+            j = [x.strip() for x in self._sorov("\n".join(matnlar), manba).split("\n")]
+            if len(j) == len(matnlar) and all(j):
+                return j
+        return [" ".join(self._sorov(b, manba) for b in _bolak(t)) for t in matnlar]
 
-        def ish(t):
+    def translate(self, lines, har=lambda t, j: None, bekor=None):
+        toxta, natija, paketlar, ochiq = threading.Event(), {}, [], {}
+        for t in lines:
+            m = _manba(t)
+            if m == self.til:
+                natija[t] = t
+                continue
+            t1 = " ".join(t.split())
+            p = ochiq.get(m)
+            if p is None or p[2] + len(t1) + 1 > CHEGARA:
+                p = ochiq[m] = [m, [], 0]
+                paketlar.append(p)
+            p[1].append((t, t1))
+            p[2] += len(t1) + 1
+
+        def ish(p):
             if toxta.is_set() or (bekor and bekor.is_set()):
-                return ""
+                return
             try:
-                j = self._bitta(t)
+                j = self._paket(p[0], [t1 for _, t1 in p[1]])
             except Exception:
                 toxta.set()         # limit tugagan bo'lsa qolganini behuda yubormaymiz
                 raise
-            har(t, j)
-            return j
+            for (t, _), x in zip(p[1], j):
+                natija[t] = x
+                har(t, x)
 
-        with ThreadPoolExecutor(6) as p:
-            return list(p.map(ish, lines))
+        with ThreadPoolExecutor(6) as e:
+            list(e.map(ish, paketlar))
+        return [natija.get(t, "") for t in lines]
 
     def izoh(self, e):
         return "kunlik bepul limit tugagan" if isinstance(e, TooManyRequests) \

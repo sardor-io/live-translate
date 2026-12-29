@@ -1,8 +1,10 @@
 """LayerShell overlay: hamma oynadan (to'liq ekranlidan ham) tepada, bosishni o'tkazadi."""
-from PyQt6.QtCore import QRectF, Qt, QUrl
-from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QGuiApplication, QPainter
+from PyQt6.QtCore import QUrl
+from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlApplicationEngine, qmlRegisterType
 from PyQt6.QtQuick import QQuickPaintedItem
+
+from .joylash import chiz, tayyorla
 
 QML = b"""
 import QtQuick
@@ -147,58 +149,6 @@ Window {
     }
 }
 """.encode()
-BAYROQ = int(Qt.TextFlag.TextWordWrap) | int(Qt.AlignmentFlag.AlignLeft)
-MIN_PX = 8
-
-
-def _shriftlar(px, oila):
-    """Kattadan kichikka qarab sinab ko'riladigan shriftlar."""
-    f = QFont(oila) if oila else QFont()
-    px = max(round(px), MIN_PX)
-    while True:
-        f.setPixelSize(px)
-        fm = QFontMetricsF(f)
-        yield f, fm
-        if px <= MIN_PX:
-            return
-        px -= 1
-
-
-def chiz(p, bloklar, k, rejim="aralash", oila=""):
-    """bloklar surat pikselida, k: surat pikseli -> ekran birligi."""
-    p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    for b in bloklar:
-        x1, y1, x2, y2 = (v * k for v in b.quti)
-        en, boy, keng = x2 - x1, y2 - y1, max(b.ong * k, x2) - x1
-        bir = len(b.qatorlar) == 1
-        for f, fm in _shriftlar(b.px * k, oila):
-            if bir:
-                w = fm.horizontalAdvance(b.tarjima)
-                r = QRectF(x1, (y1 + y2 - fm.height()) / 2, w + 1, fm.height())
-                if w <= keng:
-                    break
-            else:
-                o = fm.boundingRect(QRectF(0, 0, en + 2, 1e5), BAYROQ, b.tarjima)
-                r = QRectF(x1, y1 - (fm.height() - fm.capHeight()) / 4, en + 2, o.height())
-                if o.height() <= boy + fm.height() * 0.4 and o.width() <= en + 2:
-                    break
-        else:   # eng kichik shriftda ham sig'madi: qirqmasdan pastga o'raymiz
-            o = fm.boundingRect(QRectF(0, 0, keng, 1e5), BAYROQ, b.tarjima)
-            r = QRectF(x1, y1, keng, o.height())
-        p.setFont(f)
-        qoplama = QRectF(x1, y1, en, boy).united(r).adjusted(-3, -2, 3, 2)
-        if rejim == "quticha" or (rejim == "aralash" and b.murakkab):
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(0, 0, 0, 215))
-            p.drawRoundedRect(qoplama, 4, 4)
-            p.setPen(QColor(255, 255, 255))
-        else:
-            p.fillRect(qoplama, QColor(*b.fon))
-            p.setPen(QColor(*b.rang))
-        p.drawText(r, BAYROQ if not bir or r.height() > fm.height() * 1.5
-                   else int(Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextDontClip), b.tarjima)
-
 
 class Qatlam(QQuickPaintedItem):
     def __init__(self, parent=None):
@@ -208,7 +158,7 @@ class Qatlam(QQuickPaintedItem):
 
     def paint(self, p):
         if self.korinsin and self.bloklar:
-            chiz(p, self.bloklar, self.width() / self.surat_en, self.rejim, self.oila)
+            chiz(p, self.bloklar, self.width() / self.surat_en, self.rejim)
 
 
 class Overlay:
@@ -232,6 +182,7 @@ class Overlay:
         return self.q.korinsin
 
     def korsat(self, bloklar, surat_en, ekran=""):
+        tayyorla(bloklar, self.q.oila)
         self.q.bloklar, self.q.surat_en, self.q.korinsin = bloklar, surat_en, True
         self.ekranga(ekran)
         # oyna ochiq turadi, faqat ichi bo'shatiladi: yashirish animatsiyasiz va tez

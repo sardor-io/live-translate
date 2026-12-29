@@ -174,7 +174,7 @@ class Boshqaruv(QObject):
             return
         if not bloklar:
             self.holat.emit("Tarjima qilinadigan matn topilmadi", "tayyor")
-        # tarjima alohida oqimda: kelgani darhol chiziladi, ekran o'zgarsa bekor qilinadi
+        # tarjima alohida oqimda: ekran o'zgarsa bekor qilinadi
         self.bekor = bekor = threading.Event()
         self.keldi = threading.Event()
         if bloklar:
@@ -196,8 +196,6 @@ class Boshqaruv(QObject):
             for b in joy[matn]:
                 b.tarjima = j
             soni[0] += 1
-            keldi.set()
-            self.uygon.set()
             if not bekor.is_set():
                 self.holat.emit(f"Tarjima qilinmoqda... {soni[0]}/{len(joy)}", "ish")
 
@@ -211,6 +209,9 @@ class Boshqaruv(QObject):
             print(f"tarjima {time.monotonic() - t0:.2f} s, {soni[0]}/{len(joy)}", flush=True)
         if bekor.is_set():
             return
+        # hammasi birdaniga ko'rsatiladi: birin-ketin almashishi o'qishga xalaqit beradi
+        keldi.set()
+        self.uygon.set()
         if soni[0]:
             self.holat.emit(f"Tarjima qilindi ({soni[0]} ta)", "tayyor")
         elif tarjimon.xato:

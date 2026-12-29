@@ -18,4 +18,4 @@ class GoogleTranslator:
 class MyMemoryTranslator(GoogleTranslator):
     def translate(self, t):
         if os.environ.get("FAKE_GOOGLE_FAIL") == "1": raise TooManyRequests()
-        return "MM &#39;" + t[::-1]
+        return "\n".join("MM &#39;" + x[::-1] for x in t.split("\n"))

@@ -38,4 +38,4 @@ Parol, bank kabi oynalar ochiqligida o'chirib qo'ying.
 - Batafsil log: `TARJIMON_DEBUG=1 ./ekran-tarjima`
 
 ## Sinovlar
-`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py`, `tests/test_sozlama.py`, `tests/test_panel.py` va `tests/e2e/run.sh` (virtual ekranda, tarmoqsiz).
+`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py`, `tests/test_sozlama.py`, `tests/test_panel.py`, `tests/test_joylash.py` va `tests/e2e/run.sh` (virtual ekranda, tarmoqsiz).
