@@ -17,16 +17,17 @@ Terminaldan: `./ekran-tarjima` va `./ekran-tarjima --asl`.
 
 ## Sozlamalar
 `~/.config/ekran-tarjima/config.toml` (birinchi ishga tushishda yaratiladi, ruxsati 600).
-Claude uchun `api_kalit` ga kalitni yozing yoki `ANTHROPIC_API_KEY` ni bering.
+**Azure (tavsiya, oyiga 2 mln belgi bepul):** portal.azure.com da Translator resursi (Free F0) oching,
+`azure_kalit` va `azure_region` ni yozing. Claude uchun `api_kalit` ga kalitni yozing yoki `ANTHROPIC_API_KEY` ni bering.
 O'zgarishdan keyin dasturni qayta yoqing.
 
-**Maxfiylik:** ekrandan o'qilgan matn tanlangan xizmatga (Google yoki Anthropic) yuboriladi.
+**Maxfiylik:** ekrandan o'qilgan matn tanlangan xizmatga (Microsoft, Google yoki Anthropic) yuboriladi.
 Parol, bank kabi oynalar ochiqligida o'chirib qo'ying.
 
 ## Muammolar
-- "429": bepul Google vaqtincha cheklagan. Kuting yoki Claude kalitini kiriting.
+- "429": bepul Google vaqtincha cheklagan. Kuting yoki Azure kalitini kiriting.
 - "libinput ishlamadi": `sudo usermod -aG input $USER`, keyin qayta yuklash.
 - Batafsil log: `TARJIMON_DEBUG=1 ./ekran-tarjima`
 
 ## Sinovlar
-`tests/test_filtr.py`, `tests/test_claude.py` va `tests/e2e/run.sh` (virtual ekranda, tarmoqsiz).
+`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py` va `tests/e2e/run.sh` (virtual ekranda, tarmoqsiz).

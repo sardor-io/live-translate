@@ -32,5 +32,5 @@ class Google:
 
     def izoh(self, e):
         if isinstance(e, TooManyRequests):
-            return "so'rovlar cheklangan (429), keyinroq urinib ko'ring yoki Claude kalitini kiriting"
+            return "so'rovlar cheklangan (429), keyinroq urinib ko'ring yoki Azure kalitini kiriting"
         return f"tarjima ishlamadi ({type(e).__name__})"

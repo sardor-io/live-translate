@@ -2,6 +2,7 @@
 from collections import OrderedDict
 
 from .. import filtr
+from .azure import Azure
 from .claude import Claude
 from .google import Google
 
@@ -17,16 +18,19 @@ class Tarjimon:
         self.cfg, self.ogohlantir = cfg, ogohlantir
         self.kesh = OrderedDict()
         google = Google(cfg.til)
-        if cfg.backend == "claude" or (cfg.backend == "auto" and cfg.kalit):
-            if cfg.kalit:
-                self.zanjir = [Claude(cfg), google]
-            else:
-                ogohlantir("Claude kaliti kiritilmagan, Google ishlatiladi")
-                self.zanjir = [google]
-        elif cfg.backend in ("auto", "google"):
-            self.zanjir = [google]
+        b = cfg.backend
+        if b not in ("auto", "azure", "google", "claude"):
+            raise SystemExit(f"Noma'lum backend: {b}")
+        if b == "auto":
+            b = "azure" if cfg.azure_kaliti else "claude" if cfg.kalit else "google"
+        if b == "azure" and cfg.azure_kaliti:
+            self.zanjir = [Azure(cfg), google]
+        elif b == "claude" and cfg.kalit:
+            self.zanjir = [Claude(cfg), google]
         else:
-            raise SystemExit(f"Noma'lum backend: {cfg.backend}")
+            if b != "google":
+                ogohlantir(f"{b} kaliti kiritilmagan, Google ishlatiladi")
+            self.zanjir = [google]
 
     def _kalit(self, b, t):
         return (b.nom, self.cfg.til, t)

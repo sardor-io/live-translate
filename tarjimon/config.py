@@ -6,15 +6,17 @@ from pathlib import Path
 
 STANDART = """\
 # Ekran tarjimoni sozlamalari. O'zgartirgach dasturni o'chirib qayta yoqing.
-# DIQQAT: google va claude rejimida ekrandagi matn tashqi serverga yuboriladi.
+# DIQQAT: azure, google va claude rejimida ekrandagi matn tashqi serverga yuboriladi.
 
 til = "uz"                    # maqsad til
 ocr_tillar = "eng+rus"        # tesseract tillari
 ocr_masshtab = 1.5            # mayda matn uchun kattalashtirish; HiDPI ekranda 1.0 tezroq
-backend = "auto"              # auto | claude | google (auto: kalit bo'lsa claude)
+backend = "auto"              # auto | azure | google | claude (auto: azure kaliti bo'lsa azure)
+azure_kalit = ""              # portal.azure.com -> Translator -> Keys and Endpoint
+azure_region = ""             # shu sahifadagi Location/Region, masalan "westeurope"
 claude_model = "claude-haiku-5-5"   # sifatliroq: claude-sonnet-5-6
-api_kalit = ""                # yoki ANTHROPIC_API_KEY muhit o'zgaruvchisi
-timeout = 6.0                 # Claude javobini kutish, soniya
+api_kalit = ""                # Claude kaliti, yoki ANTHROPIC_API_KEY muhit o'zgaruvchisi
+timeout = 6.0                 # javobni kutish, soniya
 kutish = 0.5                  # ekran shuncha soniya tinch tursa tarjima qilinadi
 rejim = "aralash"             # aralash | almashtirish | quticha
 shrift = ""                   # bo'sh: tizim shrifti
@@ -27,6 +29,8 @@ class Config:
     ocr_tillar: str = "eng+rus"
     ocr_masshtab: float = 1.5
     backend: str = "auto"
+    azure_kalit: str = ""
+    azure_region: str = ""
     claude_model: str = "claude-haiku-5-5"
     api_kalit: str = ""
     timeout: float = 6.0
@@ -36,6 +40,10 @@ class Config:
 
     def __repr__(self):   # kalit logga tushmasin
         return f"Config(backend={self.backend!r}, til={self.til!r})"
+
+    @property
+    def azure_kaliti(self):
+        return self.azure_kalit or os.environ.get("AZURE_TRANSLATOR_KEY", "")
 
     @property
     def kalit(self):
