@@ -3,7 +3,9 @@ import os
 import subprocess
 import tempfile
 import threading
+import time
 
+import numpy as np
 from PIL import Image
 
 YASHIRISH_KUTISH = 0.3   # Spectacle rejimida overlay ekrandan ketishi uchun
@@ -13,7 +15,8 @@ class SuratXato(RuntimeError):
     pass
 
 
-def _kwin():
+def kwin_surat(ozimizsiz=True):
+    """(RGB numpy massiv, ekran nomi)"""
     import dbus
     r, w = os.pipe()
     qism = []
@@ -26,7 +29,7 @@ def _kwin():
     oquvchi.start()
     try:
         obyekt = dbus.SessionBus().get_object("org.kde.KWin", "/org/kde/KWin/ScreenShot2")
-        opts = dbus.Dictionary({"hide-caller-windows": dbus.Boolean(True),
+        opts = dbus.Dictionary({"hide-caller-windows": dbus.Boolean(ozimizsiz),
                                 "native-resolution": dbus.Boolean(True)}, signature="sv")
         res = obyekt.CaptureActiveScreen(
             opts, dbus.types.UnixFd(w), timeout=5,
@@ -40,19 +43,21 @@ def _kwin():
     # QImage RGB32/ARGB32/ARGB32_Premultiplied: xotirada BGRA
     if int(res["format"]) not in (4, 5, 6):
         raise SuratXato(f"KWin formati notanish: {res['format']}")
-    return Image.frombuffer("RGB", (en, boy), qism[0], "raw", "BGRX", qadam, 1)
+    a = np.frombuffer(qism[0], np.uint8)[:qadam * boy].reshape(boy, qadam)
+    return a[:, :en * 4].reshape(boy, en, 4)[:, :, 2::-1], str(res.get("screen", ""))
 
 
 def _spectacle():
     fd, yol = tempfile.mkstemp(suffix=".png", prefix="ekran_tarjima_")
     os.close(fd)
     try:
-        subprocess.run(["spectacle", "-b", "-n", "-f", "-o", yol], timeout=15,
+        # -m: sichqoncha turgan monitor
+        subprocess.run(["spectacle", "-b", "-n", "-m", "-o", yol], timeout=15,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if not os.path.getsize(yol):
             raise SuratXato("Spectacle surat ololmadi")
         with Image.open(yol) as im:
-            return im.convert("RGB")
+            return np.asarray(im.convert("RGB")), ""
     finally:
         os.unlink(yol)
 
@@ -60,16 +65,14 @@ def _spectacle():
 class Suratchi:
     def __init__(self):
         try:
-            _kwin()
+            kwin_surat()
             self.kwin = True
         except Exception as e:
             self.kwin = False
-            print(f"KWin surati ishlamadi, Spectacle ishlatiladi: {e}")
-
-    @property
-    def kutish(self):
-        """Overlay yashirilgandan keyin suratgacha kutiladigan vaqt."""
-        return 0 if self.kwin else YASHIRISH_KUTISH
+            print(f"KWin surati ishlamadi, sekinroq Spectacle ishlatiladi: {e}", flush=True)
 
     def ol(self):
-        return _kwin() if self.kwin else _spectacle()
+        if self.kwin:
+            return kwin_surat()
+        time.sleep(YASHIRISH_KUTISH)
+        return _spectacle()

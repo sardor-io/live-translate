@@ -1,0 +1,36 @@
+"""Google (bepul, deep-translator). Hamma matn iloji boricha bitta so'rovda ketadi."""
+from deep_translator import GoogleTranslator
+from deep_translator.exceptions import TooManyRequests
+
+CHEGARA = 4500   # bitta so'rovdagi belgilar
+
+
+class Google:
+    nom = "Google"
+
+    def __init__(self, til):
+        self.til = til
+
+    def translate(self, lines):
+        qismlar, joriy, uzun = [], [], 0
+        for t in (" ".join(l.split())[:CHEGARA] for l in lines):
+            if joriy and uzun + len(t) + 1 > CHEGARA:
+                qismlar.append(joriy)
+                joriy, uzun = [], 0
+            joriy.append(t)
+            uzun += len(t) + 1
+        if joriy:
+            qismlar.append(joriy)
+        out = []
+        for q in qismlar:
+            j = GoogleTranslator(source="auto", target=self.til).translate("\n".join(q))
+            j = [x.strip() for x in (j or "").split("\n")]
+            if len(j) != len(q):
+                raise ValueError("qatorlar soni mos emas")
+            out += j
+        return out
+
+    def izoh(self, e):
+        if isinstance(e, TooManyRequests):
+            return "so'rovlar cheklangan (429), keyinroq urinib ko'ring yoki Claude kalitini kiriting"
+        return f"tarjima ishlamadi ({type(e).__name__})"

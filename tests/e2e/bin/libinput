@@ -1,0 +1,3 @@
+#!/bin/sh
+# Soxta libinput: hodisalar fifo'dan
+exec cat "$FAKE_INPUT"

@@ -1,0 +1,60 @@
+"""Virtual KWin ichida haqiqiy dasturni yurgizib tekshiradi. run.sh orqali ishga tushiriladi."""
+import os, subprocess, sys, time
+from pathlib import Path
+import numpy as np
+from PIL import Image
+ROOT = Path(__file__).resolve().parents[2]; sys.path.insert(0, str(ROOT))
+from tarjimon.capture import kwin_surat
+T = Path(os.environ["E2E_TMP"]); PY = sys.executable; bad = 0
+APP = [PY, str(ROOT / "ekran_tarjima.py")]
+def ok(nom, shart, izoh=""):
+    global bad; bad += not shart; print(("OK   " if shart else "XATO ") + nom, izoh, flush=True)
+fifo = T / "input"; os.mkfifo(fifo); os.environ["FAKE_INPUT"] = str(fifo); os.environ["FAKE_LOG"] = str(T / "log")
+(T / "log").touch(); inp = os.open(fifo, os.O_RDWR)
+def scroll_event(): os.write(inp, b" event7 POINTER_SCROLL_WHEEL +1.0s vert 15.0\n")
+page = subprocess.Popen([PY, str(Path(__file__).with_name("page.py"))], stdin=subprocess.PIPE, text=True)
+def cmd(s): page.stdin.write(s + "\n"); page.stdin.flush()
+def shot(): return kwin_surat(False)[0].astype(int)
+def bor(asos): return np.abs(shot()[:1000] - asos[:1000]).max(axis=2).mean() > 0.4   # overlay ko'rinyaptimi
+def kut(shart, t=8):
+    t0 = time.time()
+    while time.time() - t0 < t:
+        if shart(): return time.time() - t0
+        time.sleep(0.03)
+    return None
+def reqs(): return (T / "log").read_text().count("REQUEST")
+def save(n): Image.fromarray(shot().astype(np.uint8)).save(T / f"{n}.png")
+kut(lambda: (shot()[60:100, 420:1200] < 80).any())   # sahifa chizilguncha
+time.sleep(.5); A = shot(); save("0_asl")
+cmd("scroll 1000"); time.sleep(.4); B = shot(); cmd("scroll 0"); time.sleep(.4)
+app = subprocess.Popen(APP, stdout=open(T / "app.log", "w"), stderr=subprocess.STDOUT)
+d = kut(lambda: bor(A)); ok("yoqilgach tarjima chiqdi", d is not None and d < 3, f"{d and round(d, 2)} s"); time.sleep(.3); save("1_oddiy")
+time.sleep(2.5); ok("overlay o'zini qayta o'qimadi", reqs() == 1, f"so'rovlar={reqs()}")
+log = (T / "log").read_text(); ok("o'zbekcha va panel yuborilmadi", "Markaziy" not in log and "87" not in log and "20:45" not in log)
+subprocess.run(APP + ["--asl"]); d = kut(lambda: not bor(A), 2); ok("--asl yashirdi", d is not None)
+subprocess.run(APP + ["--asl"]); d = kut(lambda: bor(A), 2); ok("--asl qaytardi", d is not None)
+scroll_event(); d = kut(lambda: not bor(A), 1); ok("hodisada yashirindi", d is not None, f"{d and round(d, 2)} s")
+d = kut(lambda: bor(A), 3); ok("ekran o'zgarmagan: tez qaytdi", d is not None and d < 1.5, f"{d and round(d, 2)} s")
+scroll_event(); cmd("scroll 1000"); time.sleep(.15); ok("aylantirishda yo'qoldi", not bor(B))
+d = kut(lambda: bor(B)); ok("aylantirgach yangi tarjima", d is not None and d < 3, f"{d and round(d + .15, 2)} s"); time.sleep(.3); save("2_aylantirilgan")
+cmd("scroll 0"); time.sleep(.9); d = kut(lambda: bor(A)); n = reqs()
+ok("hodisasiz o'zgarish sezildi, keshdan", d is not None and n == 2, f"{d and round(d + .9, 2)} s, so'rovlar={n}"); time.sleep(.3)
+cmd("full"); time.sleep(3); ok("to'liq ekranli oyna ustida ko'rinadi", bor(A)); save("3_toliq")
+cpu = lambda: sum(map(int, open(f"/proc/{app.pid}/stat").read().rsplit(")", 1)[1].split()[11:13])) / os.sysconf("SC_CLK_TCK")
+c = cpu(); time.sleep(3); print("     bo'sh turganda CPU: %.0f%%" % ((cpu() - c) / 3 * 100))
+cmd("video 1"); time.sleep(5.5); C = A[:, :1380]; v = sum(np.abs(shot()[:1000, :1380] - C[:1000]).max(axis=2).mean() > .4 for _ in range(20))
+ok("video yonida tarjima barqaror", v == 20, f"{v}/20")
+t = time.time(); subprocess.run(APP)
+try: app.wait(4)
+except subprocess.TimeoutExpired: app.kill()
+ok("ikkinchi bosish o'chirdi", app.returncode == 0, f"{time.time() - t:.2f} s")
+R = Path(os.environ["XDG_RUNTIME_DIR"]); ok("soket qolmadi", not (R / "ekran-tarjima.sock").exists())
+ok("libinput qolmadi", subprocess.run(["pgrep", "-f", f"^cat {fifo}"]).returncode != 0)
+cfgp = Path(os.environ["XDG_CONFIG_HOME"]) / "ekran-tarjima/config.toml"; ok("config ruxsati 600", oct(cfgp.stat().st_mode)[-3:] == "600")
+os.environ["FAKE_GOOGLE_FAIL"] = "1"; app = subprocess.Popen(APP, stdout=open(T / "app2.log", "w"), stderr=subprocess.STDOUT)
+kut(lambda: "429" in (T / "app2.log").read_text(), 8); ok("429 da ogohlantiradi va tirik", "429" in (T / "app2.log").read_text() and app.poll() is None)
+for _ in range(5): subprocess.Popen(APP, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(.1)
+time.sleep(4); app.poll(); n = subprocess.run(["pgrep", "-cf", f"^{PY} {ROOT}/ekran_tarjima.py"], capture_output=True, text=True).stdout.strip()
+ok("tez-tez bosishda ko'pi bilan 1 nusxa", int(n) <= 1, f"nusxa={n}")
+if int(n): subprocess.run(APP); time.sleep(1)
+cmd("quit"); print("NATIJA:", "hammasi o'tdi" if not bad else f"{bad} ta xato"); sys.exit(bool(bad))

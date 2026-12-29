@@ -1,6 +1,6 @@
 import os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import filtr
+from tarjimon import filtr
 
 UZ = ["O'’zbekiston Markaziy Osiyoda joylashgan davlat bo'lib, uning poytaxti Toshkent",
       "Fayllarni saqlash uchun tugmani bosing", "Bu yerda yozda havo juda issiq bo‘ladi",
