@@ -9,7 +9,7 @@ skript ekranni suratga ola oladi. Bekor qilish: `~/.local/share/applications/ekr
 faylini o'chirish (dastur sekinroq Spectacle'ga o'tadi).
 
 ## Ishlatish
-Sozlamalar → **Tezkor tugmalar**: maydonni bosib, istalgan tugmalarni birga bosasiz.
+Sozlamalar → **Tezkor tugmalar**: maydonni bosib, istalgan tugmalarni birga bosasiz (o'zi saqlanadi).
 - "Ochish va yopish": panelni ochadi, yana bosilsa dasturni yopadi;
 - "Darhol tarjima qilish": dasturni ochib, ekranni birdan tarjima qiladi; yana bosilsa asl matn.
 

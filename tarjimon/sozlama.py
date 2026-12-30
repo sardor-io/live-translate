@@ -12,10 +12,12 @@ from PyQt6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QDoubleSp
                              QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 from . import config, tugma
+from .ikonka import ikon, yorliq
 from .translate.royxat import TURLAR
 from .tugma_oyna import TugmaMaydon, bolaklar, ogoh
 
 NAMUNA = "Save your changes before closing the window."
+TUGMA_IKON = {"_launch": "yoqish", "asl": "chaqmoq"}
 YASHIL, QIZIL, SARIQ = "#2e9e5b", "#d64545", "#b7791f"
 
 
@@ -279,46 +281,44 @@ class Oyna(QWidget):
         q = QVBoxLayout(w)
         q.setContentsMargins(14, 12, 14, 12)
         q.setSpacing(10)
-        t = QLabel("Maydonni bosing, keyin klaviaturada kerakli tugmalarni birga bosing. "
-                   "Boshqa narsa ochilib ketsa, u tugma band: boshqasini tanlang.", objectName="xira")
-        t.setWordWrap(True)
-        q.addWidget(t)
-        self.tugma, self.tugma_xabar, self.tugma_eski = {}, {}, {}
+        self.tugma, self.tugma_xabar = {}, {}
         for amal, (nom, izoh) in tugma.AMALLAR.items():
             try:
                 k = tugma.oqi(amal)
             except tugma.XATO:
                 k = None
-            self.tugma_eski[amal] = k or 0
             karta = QFrame(objectName="kartochka")
             kq = QVBoxLayout(karta)
             kq.setContentsMargins(14, 12, 14, 12)
             kq.setSpacing(8)
-            kq.addWidget(QLabel(nom, objectName="nom"))
-            i = QLabel(izoh, objectName="xira")
-            i.setWordWrap(True)
-            kq.addWidget(i)
+            karta.setToolTip(izoh)
             qator = QHBoxLayout()
+            qator.setSpacing(12)
+            qator.addWidget(yorliq(TUGMA_IKON[amal], izoh, px=28))
+            qator.addWidget(QLabel(nom, objectName="nom"))
             m = self.tugma[amal] = TugmaMaydon(k or 0)
             m.tanlandi.connect(lambda k, a=amal: self._tugma_tanlandi(a, k))
             qator.addWidget(m, 1)
-            qator.addWidget(_tugma("edit-clear", "Tugmani olib tashlash",
-                                   lambda _, a=amal: self._tugma_tanlandi(a, 0)))
+            t = _tugma("", "Tugmani olib tashlash", lambda _, a=amal: self._tugma_tanlandi(a, 0))
+            t.setIcon(ikon("ochirish", QIZIL))
+            qator.addWidget(t)
             kq.addLayout(qator)
             x = self.tugma_xabar[amal] = QLabel("", objectName="xira")
             x.setWordWrap(True)
             x.setTextFormat(Qt.TextFormat.PlainText)
             m.xato.connect(lambda s, a=amal: self._tugma_xabar(a, s, QIZIL))
+            x.hide()
             kq.addWidget(x)
             if k is None:
                 karta.setEnabled(False)
-                x.setText("KDE tezkor tugmalar xizmati topilmadi")
+                self._tugma_xabar(amal, "⚠ KDE tezkor tugmalar xizmati topilmadi", QIZIL)
             q.addWidget(karta)
         q.addStretch(1)
         return w
 
     def _tugma_xabar(self, amal, matn, rang):
         self.tugma_xabar[amal].setText(matn)
+        self.tugma_xabar[amal].setVisible(bool(matn))
         self.tugma_xabar[amal].setStyleSheet(f"color: {rang}" if matn else "")
 
     def _tugma_tanlandi(self, amal, k):
@@ -326,42 +326,27 @@ class Oyna(QWidget):
         if k:
             for a, m in self.tugma.items():
                 if a != amal and m.k == k:
-                    self._tugma_xabar(amal, f"{nom}: \"{tugma.AMALLAR[a][0]}\" uchun tanlangan", QIZIL)
+                    self._tugma_xabar(amal, f"⚠ {nom} tanlangan: {tugma.AMALLAR[a][0]}", QIZIL)
                     return
             try:
                 b = tugma.band(k)
             except tugma.XATO:
                 b = None
             if b:
-                self._tugma_xabar(amal, f"{nom} band: {b[3]}, \"{b[1]}\". Boshqasini tanlang", QIZIL)
+                self._tugma_xabar(amal, f"⚠ {nom} band: {b[3]}, {b[1]}", QIZIL)
                 return
+        # shu bo'lim o'zi saqlaydi: tugma tanlangan zahoti ishlaydi
+        try:
+            tugma.yoz(amal, k)
+        except (tugma.XATO, ValueError) as e:
+            print(f"tezkor tugma: {e}", flush=True)
+            self._tugma_xabar(amal, f"⚠ {nom or 'Tugma'} saqlanmadi", QIZIL)
+            return
         self.tugma[amal].qoy(k)
         if k and ogoh(k):
-            self._tugma_xabar(amal, f"Bo'ladi, Saqlash ni bosing. Lekin {nom} boshqa dasturlarda "
-                                    "o'z vazifasini bajarmay qoladi", SARIQ)
+            self._tugma_xabar(amal, f"✓ Saqlandi.  ⚠ {nom} boshqa dasturlarda ishlamay qoladi", SARIQ)
         else:
-            self._tugma_xabar(amal, f"{nom} bo'sh. Ishlashi uchun Saqlash ni bosing" if k else "", YASHIL)
-        self.ozgardi()
-
-    def _tugma_saqla(self):
-        """O'zgargan tugmalarni KDE'ga yozadi. Xato bo'lsa matnini qaytaradi."""
-        yangi = {a: m.k for a, m in self.tugma.items() if m.k != self.tugma_eski[a]}
-        try:
-            # avval bo'shatiladi: ikkita tugma o'rni almashtirilsa to'qnashmasin
-            for a in yangi:
-                if self.tugma_eski[a]:
-                    tugma.yoz(a, 0)
-                    self.tugma_eski[a] = 0
-            for a, k in yangi.items():
-                if k:
-                    tugma.yoz(a, k)
-                    self.tugma_eski[a] = k
-                self._tugma_xabar(a, "Tayyor, bosib ko'ring" if k else "", YASHIL)
-        except (tugma.XATO, ValueError) as e:
-            self._tugma_xabar(a, "Tugma saqlanmadi", QIZIL)
-            print(f"tezkor tugma: {e}", flush=True)
-            return "Tezkor tugma saqlanmadi"
-        return ""
+            self._tugma_xabar(amal, "✓ Saqlandi", YASHIL)
 
     # --- xizmatlar ro'yxati ---
     def _karta(self, soz):
@@ -439,9 +424,6 @@ class Oyna(QWidget):
             return
         self.cfg = c
         self.til.setCurrentIndex(self.til.findData(c.til))
-        if x := self._tugma_saqla():
-            self.xabar.setText(x)
-            return
         self.saqla_t.setEnabled(False)
         yoq = [k.tur.nom for k in self.kartalar if k.yoqilgan.isChecked() and not k.tur.toliq(k.soz())]
         self.xabar.setText(f"Saqlandi. Kaliti yo'q: {', '.join(yoq)}" if yoq else "Saqlandi")

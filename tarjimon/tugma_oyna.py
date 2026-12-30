@@ -26,11 +26,11 @@ def yaroqli(k):
     """Bo'sh satr yoki nega bo'lmasligi. Ikki tugma yetarli, faqat oddiy yozish buzilmasin."""
     mod, t = k & NIQOB, k & ~NIQOB
     if mod & M.ShiftModifier.value and 0x20 < t < 0x7F and not chr(t).isalpha():
-        return "Shift bilan raqam yoki belgi ishlamaydi. Harf yoki F1-F12 tanlang"   # KWin "1"ni "!" ko'radi
+        return "⚠ Shift bilan harf yoki F1-F12 tanlang"   # KWin "1"ni "!" ko'radi
     maxsus = t in YOLGIZ or Qt.Key.Key_F1 <= t <= Qt.Key.Key_F35 or 0x01000061 <= t < 0x01001100
     if maxsus or mod & ~M.ShiftModifier.value:
         return ""
-    return "Bu tugma yozishga xalaqit beradi. Win, Ctrl yoki Alt bilan birga bosing"
+    return "⚠ Win, Ctrl yoki Alt bilan birga bosing"
 
 
 def ogoh(k):
@@ -54,6 +54,7 @@ class TugmaMaydon(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMinimumHeight(48)
+        self.setToolTip("Bosing, keyin klaviaturada tugmalarni birga bosing. Esc: bekor qilish")
         self._nom()
 
     def sizeHint(self):
@@ -104,7 +105,7 @@ class TugmaMaydon(QWidget):
         k = kod(e)
         self._tugat()
         if (n := yaroqli(k)) or k & ~NIQOB in (0, Qt.Key.Key_unknown):
-            self.xato.emit(n or "Bu klavishni ishlatib bo'lmaydi")
+            self.xato.emit(n or "⚠ Bu klavish bo'lmaydi")
         else:
             self.tanlandi.emit(k)
 
@@ -129,7 +130,7 @@ class TugmaMaydon(QWidget):
         if not q:
             p.setPen(xira(matn, 170))
             p.drawText(self.rect().adjusted(14, 0, -14, 0), Qt.AlignmentFlag.AlignVCenter,
-                       "Tugmalarni bosing...  (Esc: bekor)" if self.yozish else "Tanlanmagan. Tanlash uchun bosing")
+                       "..." if self.yozish else "—")
             return
         fm, x, o = QFontMetricsF(self.font()), 12.0, self.height() / 2
         for i, s in enumerate(q):
