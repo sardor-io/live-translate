@@ -444,12 +444,28 @@ class Oyna(QWidget):
         self.saqlandi()
 
 
-def och(saqlandi):
+def _qulfla():
+    """Ochiq qulf fayli yoki None (sozlamalar oynasi boshqa jarayonda ochiq)."""
     papka = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
     qulf = open(os.path.join(papka, "ekran-tarjima-sozlama.lock"), "w")
     try:
         fcntl.flock(qulf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return qulf
     except BlockingIOError:
+        qulf.close()
+        return None
+
+
+def ochiqmi():
+    q = _qulfla()
+    if q:
+        q.close()
+    return q is None
+
+
+def och(saqlandi):
+    qulf = _qulfla()
+    if qulf is None:
         print("Sozlamalar oynasi allaqachon ochiq")
         return 0
     app = QApplication(["ekran-tarjima-sozlama"])

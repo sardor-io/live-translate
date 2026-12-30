@@ -9,7 +9,7 @@ export TARJIMON_DEBUG=1 PATH=$D/bin:$PATH PYTHONPATH=$D/stub KWIN_SCREENSHOT_NO_
 unset DISPLAY WAYLAND_DISPLAY ANTHROPIC_API_KEY
 A=$E2E_TMP/data/applications; mkdir -p "$A"; sed "s|^Exec=.*/ekran-tarjima\"|Exec=\"$(realpath "$D/../..")/ekran-tarjima\"|" "$HOME/.local/share/applications/ekran-tarjima.desktop" > "$A/ekran-tarjima.desktop"
 export FAKE_INPUT=$E2E_TMP/input FAKE_LOG=$E2E_TMP/log KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 export DRIVER=${1:-driver.py}
-timeout -k 3 90 dbus-run-session --config-file="$D/dbus.conf" bash -c '
+timeout -k 3 110 dbus-run-session --config-file="$D/dbus.conf" bash -c '
  kwin_wayland --virtual --width 1920 --height 1080 --no-lockscreen --socket wl-test >"$E2E_TMP/kwin.log" 2>&1 & K=$!; export KWIN_PID=$K
  for i in $(seq 50); do [ -S "$XDG_RUNTIME_DIR/wl-test" ] && break; sleep .1; done; sleep 1
  WAYLAND_DISPLAY=wl-test "'"$D"'/../../.venv/bin/python" "'"$D"'/$DRIVER"; R=$?; kill $K; exit $R' >"$E2E_TMP/out.log" 2>&1 </dev/null

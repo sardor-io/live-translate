@@ -14,7 +14,7 @@ from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from . import config, ocr
+from . import config, ocr, sozlama
 from .capture import Suratchi
 from .overlay import Overlay
 from .scroll import Tinglovchi
@@ -120,6 +120,10 @@ class Boshqaruv(QObject):
         self.uygon = threading.Event()
         self.xabarlar = {}
         self.tray = None
+        self.soz_oyna = None        # ochiq sozlamalar oynasi (jarayon)
+        self.davom = False          # u yopilgach tarjima davom etsinmi
+        self.soz_soat = QTimer(self, interval=150)
+        self.soz_soat.timeout.connect(self._sozlama_kut)
         self.natija.connect(self._korsat)
         self.yashirish.connect(self.overlay.yashir)
         self.xabar.connect(self._xabar)
@@ -392,9 +396,34 @@ class Boshqaruv(QObject):
             self.overlay.holat(matn, tur)
 
     def _sozlama(self):
-        subprocess.Popen([sys.executable, sys.argv[0], "--sozlama"])
+        if self.soz_oyna:
+            return
+        self.davom = self.faol
+        if self.faol:
+            self.almash()       # o'z oynamizni tarjima qilib qo'ymaylik
+        self.overlay.chetga(True)
+        self.soz_oyna = subprocess.Popen([sys.executable, sys.argv[0], "--sozlama", "--ichki"])
+        self.soz_soat.start()
+
+    def _sozlama_kut(self):
+        if self.soz_oyna.poll() is not None and not sozlama.ochiqmi():
+            self._qayt(self.davom)
+
+    def _qayt(self, davom):
+        """Panelni qaytarish; sozlamalardan oldin tarjima yoqiq bo'lsa, u ham davom etadi."""
+        self.soz_soat.stop()
+        self.soz_oyna = None
+        self.overlay.chetga(False)
+        if davom:
+            self.almash()
 
     def _buyruq(self, b):
+        if self.soz_oyna and b in ("asl", "chiq"):
+            # panel yashirin: tezkor tugma avval uni qaytaradi, bilintirmay o'chirib qo'ymaydi
+            self._qayt(b == "asl")
+            return
+        if b == "sozlama":
+            self._sozlama()
         if b == "asl":
             self.almash()
         elif b == "yangila":

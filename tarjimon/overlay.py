@@ -280,6 +280,11 @@ class Overlay:
         self.oyna.setProperty("xira", self.boshi and not f)
         self.boshi = self.boshi and not f
 
+    def chetga(self, f):
+        """Sozlamalar ochiq turganda panel va xiralik ko'rinmaydi."""
+        self.panel.setVisible(not f)
+        self.oyna.setProperty("xira", self.boshi and not f)
+
     def yashir(self):
         if self.q.korinsin:
             self.q.korinsin = False

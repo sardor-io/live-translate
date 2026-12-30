@@ -32,6 +32,9 @@ def yubor(buyruq, kutish=3.0):
 
 def main():
     if "--sozlama" in sys.argv[1:]:
+        # dastur ishlab tursa, oynani o'zi ochadi: panel va xiralikni yashirib turishi uchun
+        if "--ichki" not in sys.argv[1:] and yubor("sozlama", 0.2):
+            return 0
         from tarjimon.sozlama import och
         return och(lambda: yubor("yangila", 0.2))
     buyruq = "asl" if "--asl" in sys.argv[1:] else "chiq"
