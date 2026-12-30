@@ -11,8 +11,9 @@ from PyQt6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QDoubleSp
                              QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea,
                              QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
-from . import config
+from . import config, tugma
 from .translate.royxat import TURLAR
+from .tugma_oyna import TugmaMaydon, bolaklar
 
 NAMUNA = "Save your changes before closing the window."
 YASHIL, QIZIL = "#2e9e5b", "#d64545"
@@ -186,6 +187,7 @@ class Oyna(QWidget):
         """)
         tab = QTabWidget(documentMode=True)
         tab.addTab(self._xizmatlar(), "Tarjima xizmatlari")
+        tab.addTab(self._tugmalar(), "Tezkor tugmalar")
         tab.addTab(self._umumiy(), "Umumiy")
         self.xabar = QLabel("", objectName="xira")
         self.saqla_t = QPushButton("Saqlash")
@@ -270,10 +272,92 @@ class Oyna(QWidget):
         f.addRow("Ekrandagi matn tili:", self.ocr)
         f.addRow("Tarjima ko'rinishi:", self.rejim)
         f.addRow("Aylantirgach kutish:", self.kutish)
-        t = QLabel("Qisqa tugma: Tizim sozlamalari → Tezkor tugmalar → Ekran tarjimoni", objectName="xira")
-        t.setWordWrap(True)
-        f.addRow(t)
         return w
+
+    def _tugmalar(self):
+        w = QWidget()
+        q = QVBoxLayout(w)
+        q.setContentsMargins(14, 12, 14, 12)
+        q.setSpacing(10)
+        t = QLabel("Maydonni bosing, keyin klaviaturada kerakli tugmalarni birga bosing. "
+                   "Boshqa narsa ochilib ketsa, u tugma band: boshqasini tanlang.", objectName="xira")
+        t.setWordWrap(True)
+        q.addWidget(t)
+        self.tugma, self.tugma_xabar, self.tugma_eski = {}, {}, {}
+        for amal, (nom, izoh) in tugma.AMALLAR.items():
+            try:
+                k = tugma.oqi(amal)
+            except tugma.XATO:
+                k = None
+            self.tugma_eski[amal] = k or 0
+            karta = QFrame(objectName="kartochka")
+            kq = QVBoxLayout(karta)
+            kq.setContentsMargins(14, 12, 14, 12)
+            kq.setSpacing(8)
+            kq.addWidget(QLabel(nom, objectName="nom"))
+            i = QLabel(izoh, objectName="xira")
+            i.setWordWrap(True)
+            kq.addWidget(i)
+            qator = QHBoxLayout()
+            m = self.tugma[amal] = TugmaMaydon(k or 0)
+            m.tanlandi.connect(lambda k, a=amal: self._tugma_tanlandi(a, k))
+            qator.addWidget(m, 1)
+            qator.addWidget(_tugma("edit-clear", "Tugmani olib tashlash",
+                                   lambda _, a=amal: self._tugma_tanlandi(a, 0)))
+            kq.addLayout(qator)
+            x = self.tugma_xabar[amal] = QLabel("", objectName="xira")
+            x.setWordWrap(True)
+            x.setTextFormat(Qt.TextFormat.PlainText)
+            m.xato.connect(lambda s, a=amal: self._tugma_xabar(a, s, QIZIL))
+            kq.addWidget(x)
+            if k is None:
+                karta.setEnabled(False)
+                x.setText("KDE tezkor tugmalar xizmati topilmadi")
+            q.addWidget(karta)
+        q.addStretch(1)
+        return w
+
+    def _tugma_xabar(self, amal, matn, rang):
+        self.tugma_xabar[amal].setText(matn)
+        self.tugma_xabar[amal].setStyleSheet(f"color: {rang}" if matn else "")
+
+    def _tugma_tanlandi(self, amal, k):
+        nom = "+".join(bolaklar(k))
+        if k:
+            for a, m in self.tugma.items():
+                if a != amal and m.k == k:
+                    self._tugma_xabar(amal, f"{nom}: \"{tugma.AMALLAR[a][0]}\" uchun tanlangan", QIZIL)
+                    return
+            try:
+                b = tugma.band(k)
+            except tugma.XATO:
+                b = None
+            if b:
+                self._tugma_xabar(amal, f"{nom} band: {b[3]}, \"{b[1]}\". Boshqasini tanlang", QIZIL)
+                return
+        self.tugma[amal].qoy(k)
+        self._tugma_xabar(amal, f"{nom} bo'sh. Ishlashi uchun Saqlash ni bosing" if k else "", YASHIL)
+        self.ozgardi()
+
+    def _tugma_saqla(self):
+        """O'zgargan tugmalarni KDE'ga yozadi. Xato bo'lsa matnini qaytaradi."""
+        yangi = {a: m.k for a, m in self.tugma.items() if m.k != self.tugma_eski[a]}
+        try:
+            # avval bo'shatiladi: ikkita tugma o'rni almashtirilsa to'qnashmasin
+            for a in yangi:
+                if self.tugma_eski[a]:
+                    tugma.yoz(a, 0)
+                    self.tugma_eski[a] = 0
+            for a, k in yangi.items():
+                if k:
+                    tugma.yoz(a, k)
+                    self.tugma_eski[a] = k
+                self._tugma_xabar(a, "Tayyor, bosib ko'ring" if k else "", YASHIL)
+        except (tugma.XATO, ValueError) as e:
+            self._tugma_xabar(a, "Tugma saqlanmadi", QIZIL)
+            print(f"tezkor tugma: {e}", flush=True)
+            return "Tezkor tugma saqlanmadi"
+        return ""
 
     # --- xizmatlar ro'yxati ---
     def _karta(self, soz):
@@ -351,6 +435,9 @@ class Oyna(QWidget):
             return
         self.cfg = c
         self.til.setCurrentIndex(self.til.findData(c.til))
+        if x := self._tugma_saqla():
+            self.xabar.setText(x)
+            return
         self.saqla_t.setEnabled(False)
         yoq = [k.tur.nom for k in self.kartalar if k.yoqilgan.isChecked() and not k.tur.toliq(k.soz())]
         self.xabar.setText(f"Saqlandi. Kaliti yo'q: {', '.join(yoq)}" if yoq else "Saqlandi")

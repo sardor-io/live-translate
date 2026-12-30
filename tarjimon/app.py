@@ -474,11 +474,13 @@ class Boshqaruv(QObject):
         self.ip.join(3)
 
 
-def ishga_tushir(soket):
+def ishga_tushir(soket, darhol=False):
     app = QApplication(["ekran-tarjima"])
     app.setDesktopFileName("ekran-tarjima")
     app.setQuitOnLastWindowClosed(False)
     b = Boshqaruv(config.yukla())
+    if darhol:
+        QTimer.singleShot(0, b.almash)
     if DEBUG:
         print(f"tayyor: {time.monotonic() - T0:.2f} s", flush=True)
 

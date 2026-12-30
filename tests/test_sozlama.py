@@ -2,7 +2,7 @@
 import os, stat, sys, tempfile, time, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tests/e2e/stub")]
-os.environ.update(FAKE_LOG=os.devnull, QT_QPA_PLATFORM="offscreen", XDG_CONFIG_HOME=tempfile.mkdtemp())
+os.environ.update(DBUS_SESSION_BUS_ADDRESS="unix:path=/yoq", FAKE_LOG=os.devnull, QT_QPA_PLATFORM="offscreen", XDG_CONFIG_HOME=tempfile.mkdtemp())
 from PyQt6.QtWidgets import QApplication
 from tarjimon import config, sozlama
 from tarjimon.translate import Tarjimon
@@ -47,4 +47,32 @@ class T(unittest.TestCase):
         c = config.yukla(); c.til = "tr"; config.saqla(c)          # paneldan almashtirildi
         o.kutish.setValue(1.0); o.saqla(); self.assertEqual((config.yukla().til, config.yukla().kutish, o.til.currentData()), ("tr", 1.0, "tr"))
         o.til.setCurrentIndex(o.til.findData("ru")); o.saqla(); self.assertEqual(config.yukla().til, "ru")
+    def test_tugmalar(self):
+        from unittest import mock
+        from PyQt6.QtCore import QEvent, Qt
+        from PyQt6.QtGui import QKeyEvent
+        from PyQt6.QtTest import QTest
+        from tarjimon import tugma
+        from tarjimon.tugma_oyna import yaroqli
+        MM = Qt.KeyboardModifier; ME, SH = MM.MetaModifier, MM.ShiftModifier; kde = {"_launch": 0, "asl": 0}; tarix = []
+        def yoz(a, k): assert not k or k not in kde.values(); kde[a] = k; tarix.append(a)
+        o = sozlama.Oyna(config.Config()); self.assertFalse(o.tugma["asl"].isEnabled())     # KDE xizmati yo'q: yiqilmaydi
+        with mock.patch.multiple(tugma, oqi=kde.get, yoz=yoz, band=lambda k: ("x", "Peek at Desktop", "kwin", "KWin", "", "") if k == ME.value | ord("D") else None):
+            o = sozlama.Oyna(config.Config()); o.show(); m, a = o.tugma["_launch"], o.tugma["asl"]
+            def bos(w, k, mod=MM.NoModifier, scan=0):
+                QTest.mouseClick(w, Qt.MouseButton.LeftButton); self.assertTrue(w.yozish)
+                app.sendEvent(w, QKeyEvent(QEvent.Type.KeyPress, k, mod, scan, 0, 0)); self.assertFalse(w.yozish)
+            bos(m, Qt.Key.Key_D, ME); self.assertEqual(m.k, 0); self.assertIn("KWin", o.tugma_xabar["_launch"].text())
+            for k, mod in ((Qt.Key.Key_T, MM.NoModifier), (Qt.Key.Key_T, SH), (Qt.Key.Key_C, MM.ControlModifier), (Qt.Key.Key_Space, MM.NoModifier), (Qt.Key.Key_Tab, MM.AltModifier), (Qt.Key.Key_Left, MM.NoModifier), (Qt.Key.Key_Return, MM.NoModifier)):
+                bos(m, k, mod); self.assertEqual(m.k, 0, k); self.assertIn("xalaqit", o.tugma_xabar["_launch"].text())
+            bos(m, 0x415, ME | SH, 28); self.assertEqual(m.k, (ME | SH).value | ord("T"))      # ruscha yozuvda "Е"
+            bos(a, Qt.Key.Key_T, ME | SH); self.assertEqual(a.k, 0); self.assertIn("tanlangan", o.tugma_xabar["asl"].text())
+            bos(a, Qt.Key.Key_Exclam, ME | SH, 10); self.assertEqual(a.k, 0); self.assertIn("Shift bilan", o.tugma_xabar["asl"].text())
+            bos(a, Qt.Key.Key_1, ME, 10); self.assertEqual(a.k, ME.value | ord("1"))
+            bos(m, Qt.Key.Key_Escape); self.assertEqual(m.k, (ME | SH).value | ord("T")); self.assertEqual(tarix, [])   # saqlanmaguncha yozilmaydi
+            if r := os.environ.get("TUGMA_RASM"): o.findChild(sozlama.QTabWidget).setCurrentIndex(1); bos(m, Qt.Key.Key_D, ME); app.processEvents(); o.grab().save(r)
+            o.saqla(); self.assertEqual(kde, {"_launch": m.k, "asl": a.k}); self.assertFalse(o.saqla_t.isEnabled())
+            x, y = m.k, a.k; m.qoy(y); a.qoy(x); o.saqla(); self.assertEqual(kde, {"_launch": y, "asl": x})     # o'rin almashtirish
+            o._tugma_tanlandi("asl", 0); o.saqla(); self.assertEqual(kde["asl"], 0); n = len(tarix); o.saqla(); self.assertEqual(len(tarix), n)
+        self.assertEqual([bool(yaroqli(int(k))) for k in (Qt.Key.Key_F9, Qt.Key.Key_Pause, Qt.Key.Key_Print, Qt.Key.Key_Return, Qt.Key.Key_Left)], [False, False, False, True, True])
 unittest.main()

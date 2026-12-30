@@ -3,7 +3,7 @@
 
   ekran_tarjima.py         yoqish / o'chirish
   ekran_tarjima.py --sozlama  sozlamalar oynasi
-  ekran_tarjima.py --asl   "Tarjima qilish" / "Asl matn" tugmasi (dastur yoqilgan bo'lsa)
+  ekran_tarjima.py --asl   "Tarjima qilish" / "Asl matn" tugmasi (yopiq bo'lsa ochib, darhol tarjima qiladi)
 """
 import fcntl
 import os
@@ -41,9 +41,6 @@ def main():
         fcntl.flock(qulf, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         return 0 if yubor(buyruq) else 1
-    if buyruq == "asl":
-        print("Dastur yoqilmagan")
-        return 1
     if os.path.exists(SOKET):
         os.unlink(SOKET)
     soket = socket.socket(socket.AF_UNIX)
@@ -52,7 +49,7 @@ def main():
     soket.listen(4)
     try:
         from tarjimon.app import ishga_tushir
-        return ishga_tushir(soket)
+        return ishga_tushir(soket, buyruq == "asl")
     finally:
         soket.close()
         os.unlink(SOKET)

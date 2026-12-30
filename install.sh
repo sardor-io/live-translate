@@ -28,7 +28,7 @@ StartupNotify=false
 Actions=asl;sozlama;
 
 [Desktop Action asl]
-Name=Tarjima qilish / asl matn
+Name=Darhol tarjima qilish
 Exec="$D/ekran-tarjima" --asl
 
 [Desktop Action sozlama]
@@ -47,4 +47,4 @@ X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 X
 kbuildsycoca6 >/dev/null 2>&1 || true
 id -nG | grep -qw input || echo "DIQQAT: 'input' guruhida emassiz. sudo usermod -aG input $USER, keyin qayta yuklang."
-echo "Tayyor. Qisqa tugma: Tizim sozlamalari -> Tezkor tugmalar -> Ekran tarjimoni"
+echo "Tayyor. Qisqa tugma: ./ekran-tarjima --sozlama -> Tezkor tugmalar"

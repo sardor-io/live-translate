@@ -9,9 +9,11 @@ skript ekranni suratga ola oladi. Bekor qilish: `~/.local/share/applications/ekr
 faylini o'chirish (dastur sekinroq Spectacle'ga o'tadi).
 
 ## Ishlatish
-Tizim sozlamalari → Tezkor tugmalar → Dastur qo'shish → **Ekran tarjimoni**:
-- asosiy tugma: panelni ochish / dasturni o'chirish;
-- "Tarjima qilish / asl matn": paneldagi ko'k tugma bilan bir xil.
+Sozlamalar → **Tezkor tugmalar**: maydonni bosib, istalgan tugmalarni birga bosasiz.
+- "Ochish va yopish": panelni ochadi, yana bosilsa dasturni yopadi;
+- "Darhol tarjima qilish": dasturni ochib, ekranni birdan tarjima qiladi; yana bosilsa asl matn.
+
+Tugmalar KDE'da saqlanadi va Tizim sozlamalari → Tezkor tugmalar'da ham ko'rinadi.
 
 Yoqilganda ekran xiralashib, pastda panel chiqadi. **Tarjima qilish** bosilmaguncha hech narsa
 o'qilmaydi va yuborilmaydi. X dasturni o'chiradi.
@@ -41,4 +43,4 @@ Parol, bank kabi oynalar ochiqligida o'chirib qo'ying.
 - Batafsil log: `TARJIMON_DEBUG=1 ./ekran-tarjima`
 
 ## Sinovlar
-`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py`, `tests/test_sozlama.py`, `tests/test_panel.py`, `tests/test_joylash.py`, `tests/test_belgi.py`, `tests/test_lugat.py`, `tests/test_ocr.py` va `tests/e2e/run.sh` (virtual ekranda, tarmoqsiz).
+`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py`, `tests/test_sozlama.py`, `tests/test_panel.py`, `tests/test_joylash.py`, `tests/test_belgi.py`, `tests/test_lugat.py`, `tests/test_ocr.py` va `tests/e2e/run.sh`, `tests/e2e/run.sh tugma.py` (virtual ekranda, tarmoqsiz).
