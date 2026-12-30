@@ -4,17 +4,18 @@ import threading
 import time
 from difflib import SequenceMatcher
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QKeySequence, QShortcut
-from PyQt6.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QPlainTextEdit,
-                             QProgressBar, QToolButton, QVBoxLayout, QWidget)
+from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QKeySequence, QPainter, QPalette, QShortcut
+from PyQt6.QtWidgets import (QApplication, QComboBox, QFrame, QHBoxLayout, QLabel, QPlainTextEdit,
+                             QProgressBar, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from . import config, filtr
-from .ikonka import ikon
+from .ikonka import ikon, surat
 from .qulf import qulfla
 from .translate import Tarjimon, dam_fayli
 from .translate.mymemory import _bolak
 
+KOK = "#2857d0"
 BOLAK = 1500        # uzun abzats shuncha belgidan gap chegarasida bo'linadi
 
 
@@ -60,6 +61,30 @@ def avto(tarjimon, matn, til, boshqa, bekor=None):
     return k, "", "uz", chet, ""
 
 
+class Til(QComboBox):
+    """Til tanlash: yumaloq, yozuvi o'rtada. Ro'yxati tizimniki."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedHeight(34)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        fon = self.palette().color(QPalette.ColorRole.WindowText)
+        fon.setAlpha(34 if self.underMouse() else 18)
+        p.setPen(QColor(KOK) if self.hasFocus() else Qt.PenStyle.NoPen)
+        p.setBrush(fon)
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(.5, .5, -.5, -.5), 17, 17)
+        p.setPen(self.palette().color(QPalette.ColorRole.WindowText))
+        en = min(p.fontMetrics().horizontalAdvance(self.currentText()), self.width() - 44)
+        x = (self.width() - en - 20) / 2
+        p.drawText(QRectF(x, 0, en + 1, self.height()), Qt.AlignmentFlag.AlignVCenter, self.currentText())
+        p.drawPixmap(QPointF(x + en + 4, (self.height() - 16) / 2), surat("pastga", px=16))
+
+
 class Oyna(QWidget):
     tayyor = pyqtSignal(int, tuple)         # so'rov raqami, avto() natijasi
 
@@ -68,16 +93,29 @@ class Oyna(QWidget):
         self.cfg, self.raqam, self.bekor, self.tarjimonlar = cfg, 0, threading.Event(), {}
         self.ish = None         # hozir tarjima qilinayotgan (matn, til)
         self.setWindowTitle("Matn tarjimasi")
-        self.resize(620, 520)
-        self.kirish = QPlainTextEdit(placeholderText="Matn")
+        self.resize(420, 360)
+        self.setMinimumSize(340, 280)
+        qora = self.palette().color(QPalette.ColorRole.Window).lightness() < 128
+        chiziq = "rgba(255,255,255,30)" if qora else "rgba(0,0,0,26)"
+        self.setStyleSheet(f"""
+            #karta, #natija {{ border: 1px solid {chiziq}; border-radius: 14px; background: palette(base); }}
+            #natija {{ background: {'#263150' if qora else '#e9eefc'}; border-color: transparent; }}
+            QPlainTextEdit {{ background: transparent; border: none; }}
+            #holat {{ color: {'#a9b0c0' if qora else '#5b6275'}; font-size: 12px; }}
+            #holat[xato="true"] {{ color: {'#ff8a80' if qora else '#b3261e'}; }}
+            #kichik {{ border: 1px solid transparent; border-radius: 15px; padding: 5px; background: transparent; }}
+            #kichik:hover {{ background: {chiziq}; }}
+            #kichik:focus {{ border-color: {KOK}; }}
+        """)
+        self.kirish = QPlainTextEdit(placeholderText="Matn yozing yoki joylang")
         self.chiqish = QPlainTextEdit(readOnly=True)
         for m, nom in ((self.kirish, "Tarjima qilinadigan matn"), (self.chiqish, "Tarjima")):
             f = m.font()
-            f.setPixelSize(16)
+            f.setPixelSize(15)
             m.setFont(f)
             m.setAccessibleName(nom)
         self.kirish.setTabChangesFocus(True)
-        self.manba, self.til = QComboBox(), QComboBox()
+        self.manba, self.til = Til(), Til()
         self.manba.addItem("Avto", "")
         for c, izoh in ((self.manba, "Matn tili"), (self.til, "Tarjima tili")):
             for k, n in config.TILLAR.items():
@@ -91,40 +129,38 @@ class Oyna(QWidget):
         self.boshqa = self.til.currentData() if self.til.currentData() != "uz" else "en"
         self.almash = self._tugma("almashtirish", "Tillarni almashtirish", self._almash)
         self.bosish = self._tugma("tarjima", "Tarjima qilish (Ctrl+Enter)", self.tarjima, "#ffffff")
+        self.bosish.setObjectName("asosiy")
+        self.bosish.setIconSize(QSize(16, 16))
         self.bosish.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.bosish.setStyleSheet(
-            "QToolButton{background:#2857d0;color:white;font-weight:600;border:none;border-radius:19px;padding:8px 18px}"
+            "QToolButton{background:#2857d0;color:white;font-weight:600;border:none;border-radius:15px;padding:6px 14px}"
             "QToolButton:hover{background:#3b6df0}QToolButton:pressed{background:#173a94}"
             "QToolButton:disabled{background:#9aa7cc;color:#eef1fa}")
         self.yugurish = QProgressBar(minimum=0, maximum=0, textVisible=False)
-        self.yugurish.setFixedHeight(5)
+        self.yugurish.setFixedHeight(3)
         self.yugurish.setStyleSheet("QProgressBar{border:none;background:transparent}"
-                                    "QProgressBar::chunk{background:#2857d0;border-radius:2px}")
+                                    "QProgressBar::chunk{background:#2857d0;border-radius:1px}")
         joy = self.yugurish.sizePolicy()
         joy.setRetainSizeWhenHidden(True)
         self.yugurish.setSizePolicy(joy)
         self.joyla = self._tugma("joylash", "Nusxalangan matnni qo'yib, tarjima qilish", self._joyla)
         self.tozala = self._tugma("yopish", "Tozalash", self._tozala)
         self.nusxa = self._tugma("nusxa", "Tarjimani nusxalash", self._nusxa)
-        self.holat = QLabel("", textFormat=Qt.TextFormat.PlainText, wordWrap=True)
-        ust, orta, ost = QHBoxLayout(), QHBoxLayout(), QHBoxLayout()
-        orta.addWidget(self.joyla)
-        orta.addWidget(self.tozala)
-        orta.addStretch(1)
-        orta.addWidget(self.manba)
-        orta.addWidget(self.almash)
-        orta.addWidget(self.til)
-        orta.addWidget(self.bosish)
-        ost.addWidget(self.holat, 1)
-        ost.addWidget(self.nusxa)
+        self.holat = QLabel("", objectName="holat", textFormat=Qt.TextFormat.PlainText, wordWrap=True)
+        self.holat.setIndent(4)
+        ust = QHBoxLayout()
+        ust.setSpacing(4)
+        ust.addWidget(self.manba, 1)
+        ust.addWidget(self.almash)
+        ust.addWidget(self.til, 1)
         q = QVBoxLayout(self)
-        q.setContentsMargins(14, 14, 14, 10)
-        q.setSpacing(10)
-        q.addWidget(self.kirish, 1)
-        q.addLayout(orta)
+        q.setContentsMargins(12, 12, 12, 12)
+        q.setSpacing(5)
+        q.addLayout(ust)
+        q.addSpacing(3)
+        q.addWidget(self._karta("karta", self.kirish, self.joyla, self.tozala, None, self.bosish), 1)
         q.addWidget(self.yugurish)
-        q.addWidget(self.chiqish, 1)
-        q.addLayout(ost)
+        q.addWidget(self._karta("natija", self.chiqish, self.holat, self.nusxa), 1)
         for t in ("Ctrl+Return", "Ctrl+Enter"):
             QShortcut(QKeySequence(t), self, self.tarjima)
         self.kirish.textChanged.connect(self._yangila)
@@ -133,10 +169,27 @@ class Oyna(QWidget):
         self._yangila()
         self.kirish.setFocus()
 
+    def _karta(self, nom, matn, *ost):
+        """Matn va uning tagidagi tugmalar bitta kartochkada. None: bo'sh joy."""
+        k, qator = QFrame(objectName=nom), QHBoxLayout()
+        k.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Ignored)   # xabar uzaysa ham siljimasin
+        qator.setSpacing(2)
+        for w in ost:
+            if w is None:
+                qator.addStretch(1)
+            else:
+                qator.addWidget(w, int(w is self.holat))
+        q = QVBoxLayout(k)
+        q.setContentsMargins(8, 8, 8, 6)
+        q.setSpacing(2)
+        q.addWidget(matn, 1)
+        q.addLayout(qator)
+        return k
+
     def _tugma(self, nom, izoh, ish, rang=None):
-        b = QToolButton(autoRaise=True)
+        b = QToolButton(autoRaise=True, objectName="kichik")
         b.setIcon(ikon(nom, rang))
-        b.setIconSize(QSize(22, 22))
+        b.setIconSize(QSize(18, 18))
         b.setToolTip(izoh)
         b.setAccessibleName(izoh)
         b.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -163,7 +216,8 @@ class Oyna(QWidget):
 
     def _xabar(self, matn, xato=False):
         self.holat.setText(matn)
-        self.holat.setStyleSheet("color: #d64545" if xato else "")
+        self.holat.setProperty("xato", xato)
+        self.holat.style().polish(self.holat)
 
     def _til(self):
         """Tanlangan til eslab qolinadi (ekran tarjimasi tiliga tegmaydi)."""
