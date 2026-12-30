@@ -45,7 +45,8 @@ Parol, bank kabi oynalar ochiqligida o'chirib qo'ying.
 ## Muammolar
 - "429": bepul Google vaqtincha cheklagan. Dastur o'zi MyMemory'ga o'tadi. Doimiy yechim: API qo'shish.
 - "libinput ishlamadi": `sudo usermod -aG input $USER`, keyin qayta yuklash.
+- Kutilmagan xatoda bildirishnoma chiqadi, joyi `~/.local/state/ekran-tarjima/xato.log` ga yoziladi (kalit va matnlarsiz).
 - Batafsil log: `TARJIMON_DEBUG=1 ./ekran-tarjima`
 
 ## Sinovlar
-`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py`, `tests/test_sozlama.py`, `tests/test_panel.py`, `tests/test_joylash.py`, `tests/test_belgi.py`, `tests/test_lugat.py`, `tests/test_ocr.py`, `tests/test_matn.py`, `tests/test_deepl.py` va `tests/e2e/run.sh`, `tests/e2e/run.sh tugma.py` (virtual ekranda, tarmoqsiz).
+`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py`, `tests/test_sozlama.py`, `tests/test_panel.py`, `tests/test_joylash.py`, `tests/test_belgi.py`, `tests/test_lugat.py`, `tests/test_ocr.py`, `tests/test_matn.py`, `tests/test_deepl.py`, `tests/test_xatolar.py` va `tests/e2e/run.sh`, `tests/e2e/run.sh tugma.py` (virtual ekranda, tarmoqsiz).

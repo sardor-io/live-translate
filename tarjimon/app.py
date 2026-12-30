@@ -7,14 +7,13 @@ import subprocess
 import sys
 import threading
 import time
-import traceback
 
 import numpy as np
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from . import config, ocr
+from . import config, ocr, xatolar
 from .capture import Suratchi
 from .overlay import Overlay
 from .qulf import ochiqmi
@@ -24,6 +23,7 @@ from .translate import Tarjimon, dam_fayli
 SORASH = 0.35        # ekran o'zgarishini tekshirish oralig'i, soniya
 T0 = time.monotonic()
 DEBUG = bool(os.environ.get("TARJIMON_DEBUG"))
+QULASH = (signal.SIGSEGV, signal.SIGABRT, signal.SIGBUS, signal.SIGILL, signal.SIGFPE)
 KATAK = 12           # taqqoslash katagi, piksel
 
 
@@ -159,7 +159,7 @@ class Boshqaruv(QObject):
             try:
                 self._aylana()
             except Exception as e:
-                traceback.print_exc()
+                xatolar.yoz(e)
                 self.holat.emit(f"Xato: {type(e).__name__}", "xato")
                 self.tugadi.wait(2)
 
@@ -265,8 +265,8 @@ class Boshqaruv(QObject):
         try:
             tarjimon.tarjima(list(joy), har, bekor)
         except Exception as e:
-            traceback.print_exc()
-            tarjimon.xato = type(e).__name__
+            xatolar.yoz(e)
+            tarjimon.xato = f"Dastur xatosi: {type(e).__name__}"
         if DEBUG:
             print(f"tarjima {time.monotonic() - t0:.2f} s, {soni[0]}/{len(joy)}", flush=True)
         if bekor.is_set():
@@ -276,7 +276,9 @@ class Boshqaruv(QObject):
         self.uygon.set()
         if jim:
             return
-        if soni[0]:
+        if soni[0] and tarjimon.xato and tarjimon.qoldi:
+            self.holat.emit(f"{soni[0]} ta tarjima qilindi, {len(tarjimon.qoldi)} ta qoldi. {tarjimon.xato}", "xato")
+        elif soni[0]:
             self.holat.emit(f"Tarjima qilindi ({soni[0]} ta)", "tayyor")
         elif tarjimon.xato:
             self.holat.emit(f"Tarjima bo'lmadi. {tarjimon.xato}", "xato")
@@ -413,6 +415,8 @@ class Boshqaruv(QObject):
         for nom, p in list(self.oynalar.items()):
             if p.poll() is not None and not ochiqmi(nom):
                 del self.oynalar[nom]
+                if -p.returncode in QULASH:
+                    self.xabar.emit("Oyna kutilmaganda yopildi. Qayta ochib ko'ring")
         if not self.oynalar:
             self._qayt(self.davom)
 

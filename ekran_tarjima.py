@@ -12,6 +12,8 @@ import socket
 import sys
 import time
 
+from tarjimon import xatolar
+
 PAPKA = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
 QULF = os.path.join(PAPKA, "ekran-tarjima.lock")
 SOKET = os.path.join(PAPKA, "ekran-tarjima.sock")
@@ -48,7 +50,10 @@ def main():
     try:
         fcntl.flock(qulf, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        return 0 if yubor(buyruq) else 1
+        if yubor(buyruq):
+            return 0
+        xatolar.bildir("Dastur ochiq, lekin javob bermayapti")
+        return 1
     if os.path.exists(SOKET):
         os.unlink(SOKET)
     soket = socket.socket(socket.AF_UNIX)
@@ -64,6 +69,16 @@ def main():
 
 
 if __name__ == "__main__":
-    kod = main()
+    xatolar.orna()
+    try:
+        kod = main()
+    except SystemExit as e:         # masalan, config.toml buzilgan
+        kod = e.code
+        if isinstance(kod, str):
+            xatolar.bildir(kod)
+            kod = 1
+    except Exception as e:
+        xatolar.ushla(e)
+        kod = 1
     sys.stdout.flush()
     os._exit(kod or 0)   # fondagi OCR/tarmoq so'rovini kutib o'tirmaymiz

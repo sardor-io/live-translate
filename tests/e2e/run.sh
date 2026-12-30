@@ -4,7 +4,7 @@
 D=$(cd "$(dirname "$0")" && pwd)
 E2E_TMP=$(mktemp -d) || exit 1; export E2E_TMP
 mkdir -p "$E2E_TMP"/{run,config,cache,data}; chmod 700 "$E2E_TMP/run"
-export XDG_RUNTIME_DIR=$E2E_TMP/run XDG_CONFIG_HOME=$E2E_TMP/config XDG_CACHE_HOME=$E2E_TMP/cache XDG_DATA_HOME=$E2E_TMP/data
+export XDG_RUNTIME_DIR=$E2E_TMP/run XDG_CONFIG_HOME=$E2E_TMP/config XDG_CACHE_HOME=$E2E_TMP/cache XDG_DATA_HOME=$E2E_TMP/data XDG_STATE_HOME=$E2E_TMP/state
 export TARJIMON_DEBUG=1 PATH=$D/bin:$PATH PYTHONPATH=$D/stub KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 QT_QPA_PLATFORM=wayland
 unset DISPLAY WAYLAND_DISPLAY ANTHROPIC_API_KEY
 A=$E2E_TMP/data/applications; mkdir -p "$A"; sed "s|^Exec=.*/ekran-tarjima\"|Exec=\"$(realpath "$D/../..")/ekran-tarjima\"|" "$HOME/.local/share/applications/ekran-tarjima.desktop" > "$A/ekran-tarjima.desktop"

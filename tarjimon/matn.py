@@ -9,7 +9,7 @@ from PyQt6.QtGui import QColor, QKeySequence, QPainter, QPalette, QShortcut
 from PyQt6.QtWidgets import (QApplication, QComboBox, QFrame, QHBoxLayout, QLabel, QPlainTextEdit,
                              QProgressBar, QToolButton, QVBoxLayout, QWidget)
 
-from . import config, filtr
+from . import config, filtr, xatolar
 from .ikonka import ikon, surat
 from .qulf import qulfla
 from .translate import Tarjimon, dam_fayli
@@ -233,7 +233,7 @@ class Oyna(QWidget):
             c.matn_til = self.til.currentData()
             config.saqla(c)
         except (SystemExit, OSError) as e:
-            print(f"til saqlanmadi: {e}", flush=True)
+            xatolar.bildir(f"Til saqlanmadi: {e}")
         self._qayta()
 
     def _almash(self):
@@ -304,7 +304,8 @@ class Oyna(QWidget):
                 else:
                     n = avto(self._tarjimon, matn, til, boshqa, bekor)
             except Exception as e:
-                n = ("", type(e).__name__, "", til, "")
+                xatolar.yoz(e)
+                n = ("", f"Dastur xatosi: {type(e).__name__}", "", til, "")
             if not bekor.is_set():
                 try:
                     self.tayyor.emit(raqam, n)
