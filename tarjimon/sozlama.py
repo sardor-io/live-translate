@@ -198,6 +198,8 @@ class Oyna(QWidget):
         self.saqla_t.clicked.connect(self.saqla)
         yop = QPushButton("Yopish")
         yop.clicked.connect(self.close)
+        # "Tezkor tugmalar" o'zi saqlaydi: u yerda pastdagi tugmalar kerak emas
+        tab.currentChanged.connect(lambda i: [b.setVisible(i != 1) for b in (yop, self.saqla_t)])
         ost = QHBoxLayout()
         ost.setContentsMargins(14, 4, 14, 12)
         ost.addWidget(self.xabar, 1)

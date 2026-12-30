@@ -73,7 +73,9 @@ class T(unittest.TestCase):
             bos(a, Qt.Key.Key_1, ME, 10); self.assertEqual(a.k, ME.value | ord("1"))
             bos(m, Qt.Key.Key_Escape); self.assertEqual(m.k, (ME | SH).value | ord("T"))
             self.assertEqual(kde, {"_launch": m.k, "asl": a.k}); self.assertFalse(o.saqla_t.isEnabled())       # Saqlash bosilmasdan yozildi
-            if r := os.environ.get("TUGMA_RASM"): o.findChild(sozlama.QTabWidget).setCurrentIndex(1); bos(m, Qt.Key.Key_D, ME); app.processEvents(); o.grab().save(r)
+            tab = o.findChild(sozlama.QTabWidget); pastki = lambda: [b.text() for b in o.findChildren(sozlama.QPushButton) if b.isVisible() and b.text() in ("Yopish", "Saqlash")]
+            for i, kerak in ((1, []), (2, ["Saqlash", "Yopish"]), (0, ["Saqlash", "Yopish"]), (1, [])): tab.setCurrentIndex(i); self.assertEqual(sorted(pastki()), kerak)
+            if r := os.environ.get("TUGMA_RASM"): bos(m, Qt.Key.Key_D, ME); app.processEvents(); o.grab().save(r)
             o._tugma_tanlandi("asl", 0); self.assertEqual((kde["asl"], a.k), (0, 0))
             with mock.patch.object(tugma, "yoz", side_effect=ValueError("x")): bos(a, Qt.Key.Key_Z, ME); self.assertEqual(a.k, 0); self.assertIn("saqlanmadi", o.tugma_xabar["asl"].text())
         self.assertEqual([bool(yaroqli(int(k))) for k in (Qt.Key.Key_F9, Qt.Key.Key_Pause, Qt.Key.Key_Print, Qt.Key.Key_Return, Qt.Key.Key_Left)], [False, False, False, True, True])
