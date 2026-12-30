@@ -115,7 +115,7 @@ class Boshqaruv(QObject):
         self.qayta = False          # ekran o'zgarmasa ham qaytadan tarjima qilish
         self.faol = False           # "Tarjima qilish" bosilganmi
         self.bekor = threading.Event()
-        self.eski = None            # oxirgi o'qilgan ekran: (bloklar, kichik surat, monitor)
+        self.eski = None            # oxirgi o'qilgan ekran: (bloklar, kichik surat, monitor, til)
         self.tugadi = threading.Event()
         self.uygon = threading.Event()
         self.xabarlar = {}
@@ -127,6 +127,7 @@ class Boshqaruv(QObject):
         self.holat.connect(self._holat)
         panel = self.overlay.panel
         panel.almash.connect(self.almash)
+        panel.tilTanla.connect(self.til)
         panel.sozlama.connect(self._sozlama)
         panel.chiq.connect(QApplication.quit)
         self.overlay.ekranga(self.suratchi.ekran)
@@ -209,8 +210,8 @@ class Boshqaruv(QObject):
         if t is None:
             return
         img, ekran, asos, v, video = t
-        t0 = time.monotonic()
-        if self.eski and self.eski[2] == ekran and not (
+        t0, til = time.monotonic(), self.cfg.til
+        if self.eski and self.eski[2:] == (ekran, til) and not (
                 ozgargan(self.eski[1], asos) & (True if video is None else ~video)).any():
             bloklar = self.eski[0]          # ekran o'sha: qayta o'qish shart emas
             for b in bloklar:
@@ -220,7 +221,7 @@ class Boshqaruv(QObject):
             bloklar = self._oqi(img)
             for b in bloklar:
                 b.iz = parcha(img, b.quti)
-            self.eski = (bloklar, asos, ekran)
+            self.eski = (bloklar, asos, ekran, til)
         if DEBUG:
             print(f"OCR {time.monotonic() - t0:.2f} s, {len(bloklar)} blok", flush=True)
         if v != self.versiya:
@@ -283,6 +284,8 @@ class Boshqaruv(QObject):
         oldingi = korilgan = asos
 
         def chiz():
+            if self.qayta:          # til yoki sozlama almashdi: eski tarjima qayta chiqmasin
+                return
             self.natija.emit(([b for b in bloklar if id(b) not in yopiq] + qoshimcha, en, ekran, v))
 
         while self.faol and not self.tugadi.is_set():
@@ -294,6 +297,8 @@ class Boshqaruv(QObject):
                 chiz()
             self.uygon.wait(SORASH if self.suratchi.kwin else 0.1)
             self.uygon.clear()
+            if self.qayta:
+                continue
             if not self.suratchi.kwin:
                 if v != self.versiya:
                     return
@@ -371,6 +376,7 @@ class Boshqaruv(QObject):
     def almash(self):
         """Tarjima qilish <-> asl matn."""
         self.faol = not self.faol
+        self.qayta = False
         self.versiya += 1
         self.overlay.yashir()
         self.overlay.faol(self.faol)
@@ -393,10 +399,29 @@ class Boshqaruv(QObject):
             self.almash()
         elif b == "yangila":
             self.yangila()
+        elif b.startswith("til "):
+            self.til(b[4:].strip())
         elif b == "chiq":
             QApplication.quit()
 
-    def yangila(self):
+    def til(self, kod):
+        """Tarjima tilini almashtirish: saqlanadi, yoqiq bo'lsa ekran darhol qayta tarjima qilinadi."""
+        if kod not in config.TILLAR or kod == self.cfg.til:
+            return
+        try:
+            c = config.yukla()
+            c.til = kod
+            config.saqla(c)
+        except (SystemExit, OSError) as e:
+            self.xabar.emit(f"Til saqlanmadi: {e}")
+            return
+        kesh = self.tarjimon.kesh
+        self.yangila(kutma=True)
+        self.tarjimon.kesh = kesh       # kalitida til bor: avvalgi tilga qaytish tez bo'ladi
+        if self.faol:
+            self._holat("Til almashtirilmoqda...", "ish")
+
+    def yangila(self, kutma=False):
         """Sozlamalar oynasi saqlagach: qayta yoqmasdan yangi sozlamalarga o'tish."""
         try:
             self.cfg = config.yukla()
@@ -407,8 +432,15 @@ class Boshqaruv(QObject):
         self.eski = None
         self.tarjimon = Tarjimon(self.cfg, self.xabar.emit)
         self.overlay.q.rejim, self.overlay.q.oila = self.cfg.rejim, self.cfg.shrift
-        self.qayta = True
-        self._hodisa()
+        self.overlay.til(self.cfg.til)
+        self.qayta = self.faol
+        self.bekor.set()
+        if kutma:           # ekran o'zgarmagan: tinchishini kutish shart emas
+            self.versiya += 1
+            self.overlay.yashir()
+            self.uygon.set()
+        else:
+            self._hodisa()
 
     def _xabar(self, matn):
         hozir = time.monotonic()

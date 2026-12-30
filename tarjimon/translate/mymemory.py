@@ -7,13 +7,16 @@ from concurrent.futures import ThreadPoolExecutor
 from deep_translator import MyMemoryTranslator
 from deep_translator.exceptions import TooManyRequests
 
+from .. import filtr
+
 CHEGARA = 480        # xizmat bir so'rovda 500 belgigacha oladi
-KODLAR = {"uz": "uz-UZ", "ru": "ru-RU", "en": "en-GB"}
+KODLAR = {"uz": "uz-UZ", "ru": "ru-RU", "en": "en-GB", "tr": "tr-TR", "kk": "kk-KZ", "ky": "ky-KG",
+          "de": "de-DE", "fr": "fr-FR", "es": "es-ES", "it": "it-IT", "ko": "ko-KR"}
 
 
 def _manba(t):
     kir = sum("а" <= c <= "я" or c == "ё" for c in t.lower())
-    return "ru" if kir > len(t) * 0.3 else "en"
+    return "ru" if kir > len(t) * 0.3 else "uz" if filtr.ozbekcha(t) else "en"
 
 
 def _bolak(t):

@@ -8,7 +8,7 @@ J = {"How to learn": "Yangi tilni qanday tezroq o'rganish mumkin",
      "Click here": "Hisob sozlamalarini o'zgartirish uchun bosing", "Settings": "Sozlamalar", "Downloads": "Yuklab olinganlar", "Privacy and security": "Maxfiylik va xavfsizlik",
      "Chapter": "Bob: kitob o'qish haqida yana bir foydali abzats", "Search history": "Qidiruv tarixi", "Beautiful": "Tog'lar ustida go'zal quyosh botishi"}
 class GoogleTranslator:
-    def __init__(self, **k): pass
+    def __init__(self, target="uz", **k): self.til = target[:2]
     def translate(self, t):
         time.sleep(0.4)
         if os.environ.get("FAKE_GOOGLE_FAIL"): raise TooManyRequests()
@@ -18,4 +18,6 @@ class GoogleTranslator:
 class MyMemoryTranslator(GoogleTranslator):
     def translate(self, t):
         if os.environ.get("FAKE_GOOGLE_FAIL") == "1": raise TooManyRequests()
-        return "\n".join("MM &#39;" + x[::-1] for x in t.split("\n"))
+        if self.til != "uz":
+            with open(os.environ["FAKE_LOG"], "a") as f: f.write(f"MM {self.til}\n")
+        return "\n".join(("MM &#39;" if self.til == "uz" else f"{self.til} ") + x[::-1] for x in t.split("\n"))

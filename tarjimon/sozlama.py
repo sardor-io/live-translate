@@ -258,7 +258,7 @@ class Oyna(QWidget):
             c.currentIndexChanged.connect(self.ozgardi)
             return c
 
-        self.til = tanlov(self.cfg.til, [("uz", "O'zbekcha"), ("ru", "Ruscha"), ("en", "Inglizcha")])
+        self.til = tanlov(self.cfg.til, config.TILLAR.items())
         self.ocr = tanlov(self.cfg.ocr_tillar, [("eng+rus", "Inglizcha va ruscha"),
                                                 ("eng", "Faqat inglizcha (tezroq)"), ("rus", "Faqat ruscha")])
         self.rejim = tanlov(self.cfg.rejim, [("aralash", "Avtomatik"), ("almashtirish", "Fon rangida"),
@@ -342,12 +342,15 @@ class Oyna(QWidget):
 
     def saqla(self):
         c = self.yig()
+        if c.til == self.cfg.til:       # bu oyna ochiqligida til paneldan almashtirilgan bo'lishi mumkin
+            c.til = config.yukla().til
         try:
             config.saqla(c)
         except OSError as e:
             self.xabar.setText(f"Saqlanmadi: {e.strerror}")
             return
         self.cfg = c
+        self.til.setCurrentIndex(self.til.findData(c.til))
         self.saqla_t.setEnabled(False)
         yoq = [k.tur.nom for k in self.kartalar if k.yoqilgan.isChecked() and not k.tur.toliq(k.soz())]
         self.xabar.setText(f"Saqlandi. Kaliti yo'q: {', '.join(yoq)}" if yoq else "Saqlandi")

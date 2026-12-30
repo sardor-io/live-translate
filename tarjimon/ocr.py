@@ -353,7 +353,7 @@ def _oqish(img, tillar, k, qism=False, maqsad=""):
     if not qatorlar:
         return [], kul
     # aylantirilganda ko'p qator o'sha-o'sha qoladi: ular qayta o'qilmaydi
-    kalit = {q: (tillar, k, maqsad, q[2] - q[0], hash(kul[q[1]:q[3], q[0]:q[2]].tobytes())) for q in qatorlar}
+    kalit = {q: (tillar, k, maqsad == "uz", q[2] - q[0], hash(kul[q[1]:q[3], q[0]:q[2]].tobytes())) for q in qatorlar}
     tayyor = []
     for q in qatorlar:
         if kalit[q] in _kesh:

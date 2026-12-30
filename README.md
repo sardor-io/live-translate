@@ -1,6 +1,6 @@
 # Ekran tarjimoni (Kubuntu, Plasma Wayland)
 
-Ekrandagi chet tilidagi matnni o'z joyida o'zbekchaga almashtiradi.
+Ekrandagi chet tilidagi matnni o'z joyida o'zbekchaga (yoki tanlangan boshqa tilga) almashtiradi.
 
 ## O'rnatish
 `./install.sh`. U `.venv`, menyu yozuvi va KWin'dan ekran surati olish ruxsatini yaratadi.
@@ -15,6 +15,9 @@ Tizim sozlamalari → Tezkor tugmalar → Dastur qo'shish → **Ekran tarjimoni*
 
 Yoqilganda ekran xiralashib, pastda panel chiqadi. **Tarjima qilish** bosilmaguncha hech narsa
 o'qilmaydi va yuborilmaydi. X dasturni o'chiradi.
+
+Asosiy tugma yonidagi **til tugmasi** tarjima tilini almashtiradi (11 ta til). Tanlov saqlanadi,
+tarjima yoqiq bo'lsa ekran darhol yangi tilda chiqadi. Ekrandan inglizcha va ruscha matn o'qiladi.
 
 Terminaldan: `./ekran-tarjima` va `./ekran-tarjima --asl`.
 

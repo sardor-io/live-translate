@@ -6,7 +6,8 @@ os.environ.update(FAKE_LOG=os.devnull, QT_QPA_PLATFORM="offscreen", XDG_CONFIG_H
 from PyQt6.QtWidgets import QApplication
 from tarjimon import config, sozlama
 from tarjimon.translate import Tarjimon
-from tarjimon.translate.mymemory import _bolak
+from tarjimon.translate.mymemory import KODLAR, MyMemory, _bolak, _manba
+from tarjimon.translate.claude import TILLAR as CLAUDE_TILLAR
 app = QApplication([])
 
 class T(unittest.TestCase):
@@ -37,4 +38,13 @@ class T(unittest.TestCase):
         g = o.kartalar[0]; g._sina(); b = time.time()
         while not g.sina.isEnabled() and time.time() - b < 3: app.processEvents(); time.sleep(.01)
         self.assertIn("yopishdan oldin", g.holat.text())
+    def test_tillar(self):
+        self.assertEqual(set(config.TILLAR), set(KODLAR)); self.assertEqual(set(config.TILLAR), set(CLAUDE_TILLAR))
+        self.assertEqual([_manba(x) for x in ("Save your changes", "Погода хорошая", "Bu yerda yozda havo juda issiq bo'ladi")], ["en", "ru", "uz"])
+        self.assertEqual(MyMemory(config.Config(til="en")).translate(["Save your changes"]), ["Save your changes"])
+    def test_oyna_tilni_bosib_ketmaydi(self):
+        config.saqla(config.Config()); o = sozlama.Oyna(config.yukla())
+        c = config.yukla(); c.til = "tr"; config.saqla(c)          # paneldan almashtirildi
+        o.kutish.setValue(1.0); o.saqla(); self.assertEqual((config.yukla().til, config.yukla().kutish, o.til.currentData()), ("tr", 1.0, "tr"))
+        o.til.setCurrentIndex(o.til.findData("ru")); o.saqla(); self.assertEqual(config.yukla().til, "ru")
 unittest.main()

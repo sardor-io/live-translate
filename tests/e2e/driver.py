@@ -73,6 +73,13 @@ c = config.yukla(); c.xizmatlar = [{"tur": "mymemory", "yoqilgan": True}]; confi
 with socket.socket(socket.AF_UNIX) as k: k.connect(os.environ["XDG_RUNTIME_DIR"] + "/ekran-tarjima.sock"); k.sendall(b"yangila")
 d = kut(lambda: not bor(A), 3); d2 = kut(lambda: bor(A), 8); time.sleep(.3); save("5_yangi")
 ok("saqlangan sozlamaga yoqiq holda o'tdi", None not in (d, d2) and np.abs(shot()[:1000, :1380] - eski[:1000, :1380]).mean() > .3, f"{d2 and round(d + d2, 1)} s")
+def buyruq(b):
+    with socket.socket(socket.AF_UNIX) as k: k.connect(os.environ["XDG_RUNTIME_DIR"] + "/ekran-tarjima.sock"); k.sendall(b)
+mm = lambda: (T / "log").read_text().count("MM tr"); uz = shot(); farqi = lambda a: np.abs(shot()[:1000, :1380] - a[:1000, :1380]).mean()
+t = time.time(); buyruq(b"til tr"); y = kut(lambda: not bor(A), 3); d = kut(lambda: bor(A), 8); d = d and time.time() - t; time.sleep(.3); save("5b_turkcha")
+ok("til almashdi", None not in (d, y) and mm() > 0 and farqi(uz) > .3 and config.yukla().til == "tr", f"{d and round(d, 2)} s")
+s0 = (T / "log").read_text(); t = time.time(); buyruq(b"til uz"); y = kut(lambda: not bor(A), 3); d = kut(lambda: bor(A), 8); d = d and time.time() - t; time.sleep(.3); save("5c_ozbekcha")
+ok("avvalgi til keshdan qaytdi", None not in (d, y) and farqi(uz) < .05 and (T / "log").read_text() == s0, f"{d and round(d, 2)} s, farq {farqi(uz):.3f}")
 c.xizmatlar = config.Config().xizmatlar; config.saqla(c)
 t = time.time(); subprocess.run(APP)
 try: app.wait(4)

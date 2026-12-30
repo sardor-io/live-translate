@@ -2,7 +2,9 @@
 import json
 import threading
 
-TILLAR = {"uz": "Uzbek (Latin script)", "ru": "Russian", "en": "English"}
+TILLAR = {"uz": "Uzbek (Latin script)", "ru": "Russian", "en": "English", "tr": "Turkish",
+          "kk": "Kazakh", "ky": "Kyrgyz", "de": "German", "fr": "French", "es": "Spanish",
+          "it": "Italian", "ko": "Korean"}
 
 TIZIM = """You translate text read from a computer screen by OCR into {til}.
 The user message is a JSON array of items {{"i": number, "t": text}}. The items come from \

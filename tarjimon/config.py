@@ -6,6 +6,10 @@ import tomllib
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
+# hamma tarjima xizmatida bor va so'zlari bo'sh joy bilan ajraladigan tillar
+TILLAR = {"uz": "O'zbekcha", "en": "Inglizcha", "ru": "Ruscha", "tr": "Turkcha", "kk": "Qozoqcha",
+          "ky": "Qirg'izcha", "de": "Nemischa", "fr": "Fransuzcha", "es": "Ispancha",
+          "it": "Italyancha", "ko": "Koreyscha"}
 IZOH = {
     "til": "maqsad til", "ocr_tillar": "tesseract tillari",
     "ocr_masshtab": "mayda matn uchun kattalashtirish; HiDPI ekranda 1.0 tezroq",

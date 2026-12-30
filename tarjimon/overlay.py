@@ -4,6 +4,7 @@ from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlApplicationEngine, qmlRegisterType
 from PyQt6.QtQuick import QQuickPaintedItem
 
+from .config import TILLAR
 from .joylash import chiz, tayyorla
 
 QML = b"""
@@ -46,14 +47,18 @@ Window {
     property string holat: ""        // ko'rsatiladigan yozuv
     property string tur: "kutish"    // kutish | ish | tayyor | xato
     property bool faol: false
+    property string til: ""          // tanlangan tarjima tili (kodi)
+    property var tillar: []          // [{kod, nom}]
+    property bool royxat: false      // tillar ro'yxati ochiqmi
     signal almash()
+    signal tilTanla(string kod)
     signal sozlama()
     signal chiq()
     flags: Qt.FramelessWindowHint
     color: "transparent"
     visible: true
     title: "Ekran tarjimoni"
-    width: pill.width; height: pill.height + 24
+    width: pill.width; height: pill.y + pill.height + 24
     LS.Window.scope: "ekran-tarjima-panel"
     LS.Window.layer: LS.Window.LayerOverlay
     LS.Window.anchors: LS.Window.AnchorBottom
@@ -80,8 +85,45 @@ Window {
                     cursorShape: Qt.PointingHandCursor; onClicked: d.bosildi() }
     }
 
+    MouseArea { anchors.fill: parent; enabled: w.royxat; onClicked: w.royxat = false }
+    Rectangle {
+        id: karta
+        objectName: "karta"
+        visible: w.royxat
+        width: jadval.width + 16; height: jadval.height + 16; radius: 20
+        x: Math.min(qator.x + tilTugma.x, w.width - width)
+        color: "#e4eafc"
+        border.color: "#c3cdec"
+        MouseArea { anchors.fill: parent }
+        Grid {
+            id: jadval
+            x: 8; y: 8; columns: 2; spacing: 4
+            Repeater {
+                model: w.tillar
+                Rectangle {
+                    required property var modelData
+                    readonly property bool tanlangan: modelData.kod === w.til
+                    objectName: "til_" + modelData.kod
+                    width: 124; height: 36; radius: 18
+                    color: tanlangan ? "#2857d0" : mt.containsMouse ? "white" : "transparent"
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.nom
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter; x: 14
+                        text: parent.modelData.nom; textFormat: Text.PlainText
+                        color: parent.tanlangan ? "white" : "#3c4257"
+                        font.pixelSize: 14
+                    }
+                    MouseArea { id: mt; anchors.fill: parent; hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: { w.royxat = false; if (!parent.tanlangan) w.tilTanla(parent.modelData.kod) } }
+                }
+            }
+        }
+    }
     Rectangle {
         id: pill
+        y: w.royxat ? karta.height + 8 : 0
         width: qator.width + 16; height: 60; radius: 30
         color: "#e4eafc"
         border.color: "#c3cdec"
@@ -113,7 +155,32 @@ Window {
                     }
                 }
                 MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor; onClicked: w.almash() }
+                            cursorShape: Qt.PointingHandCursor; onClicked: { w.royxat = false; w.almash() } }
+            }
+            Rectangle {
+                id: tilTugma
+                objectName: "tilTugma"
+                width: tilIchi.width + 26; height: 44; radius: 22
+                color: mb.pressed ? "#d3dbf5" : mb.containsMouse || w.royxat ? "#eef2ff" : "white"
+                Accessible.role: Accessible.Button
+                Accessible.name: "Tarjima tili: " + tilNomi.text
+                Row {
+                    id: tilIchi
+                    anchors.centerIn: parent; spacing: 4
+                    Text {
+                        id: tilNomi
+                        objectName: "tilNomi"
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: { for (const t of w.tillar) if (t.kod === w.til) return t.nom; return w.til }
+                        textFormat: Text.PlainText
+                        color: "#3c4257"; font.pixelSize: 15
+                    }
+                    Belgi { width: 20; height: 20; anchors.verticalCenter: parent.verticalCenter
+                            rotation: w.royxat ? 0 : 180
+                            yol: "M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" }
+                }
+                MouseArea { id: mb; anchors.fill: parent; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor; onClicked: w.royxat = !w.royxat }
             }
             Row {
                 visible: w.holat !== ""
@@ -173,6 +240,8 @@ class Overlay:
         if len(self.engine.rootObjects()) < 2:
             raise SystemExit("Panel yuklanmadi")
         self.panel = self.engine.rootObjects()[1]
+        self.panel.setProperty("tillar", [{"kod": k, "nom": n} for k, n in TILLAR.items()])
+        self.til(cfg.til)
         self.q = self.oyna.findChild(Qatlam, "qatlam")
         self.boshi = True
         self.q.rejim, self.q.oila = cfg.rejim, cfg.shrift
@@ -201,6 +270,9 @@ class Overlay:
     def holat(self, matn, tur):
         self.panel.setProperty("holat", matn)
         self.panel.setProperty("tur", tur)
+
+    def til(self, kod):
+        self.panel.setProperty("til", kod)
 
     def faol(self, f):
         self.panel.setProperty("faol", f)
