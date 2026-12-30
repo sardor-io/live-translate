@@ -83,3 +83,7 @@ tests/e2e/run.sh                                           # virtual ekranda, ta
 tests/e2e/run.sh tugma.py                                  # tezkor tugmalar
 ```
 Yangi tarjima xizmati: `tarjimon/translate/royxat.py` ga bitta yozuv va bitta sinf.
+
+## Litsenziya
+[GPL-3.0](LICENSE). Koddan foydalanish, o'zgartirish va tarqatish mumkin. O'zgartirilgan nusxa tarqatilsa, u ham
+shu litsenziyada va kodi ochiq bo'lishi kerak. Ikonkalar: Google Material Icons (Apache 2.0).
