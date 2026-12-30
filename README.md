@@ -22,6 +22,7 @@ Asosiy tugma yonidagi **til tugmasi** tarjima tilini almashtiradi (11 ta til). T
 tarjima yoqiq bo'lsa ekran darhol yangi tilda chiqadi. Ekrandan inglizcha va ruscha matn o'qiladi.
 
 **Matn tarjimasi:** paneldagi "T" belgisi yoki `./ekran-tarjima --matn`. Matnni yozib yoki joylab, Ctrl+Enter.
+O'zbekcha yozilsa, yo'nalish o'zi almashadi. Inglizcha, ruscha va o'zbekchadan boshqa matnda tilini qo'lda tanlang.
 Matn faqat shunda yuboriladi.
 
 Terminaldan: `./ekran-tarjima` va `./ekran-tarjima --asl`.

@@ -39,7 +39,7 @@ class MyMemory:
     birma_bir = True
 
     def __init__(self, cfg, soz=None):
-        self.til = cfg.til
+        self.til, self.manba = cfg.til, getattr(cfg, "manba", "")
         # ixtiyoriy: xizmatga har so'rovda yuboriladi, evaziga kunlik limit 5 000 emas, 50 000 belgi
         self.email = (soz or {}).get("email", "").strip()
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", self.email):
@@ -66,7 +66,7 @@ class MyMemory:
     def translate(self, lines, har=lambda t, j: None, bekor=None):
         toxta, natija, paketlar, ochiq = threading.Event(), {}, [], {}
         for t in lines:
-            m = _manba(t)
+            m = self.manba or _manba(t)
             if m == self.til:
                 natija[t] = t
                 continue

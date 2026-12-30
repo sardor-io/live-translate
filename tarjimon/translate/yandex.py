@@ -12,6 +12,8 @@ class Yandex(HttpXizmat):
 
     def sorov(self, qism):
         tana = {"texts": qism, "targetLanguageCode": self.til, "format": "PLAIN_TEXT"}
+        if self.manba:
+            tana["sourceLanguageCode"] = self.manba
         if self.soz.get("papka"):
             tana["folderId"] = self.soz["papka"]
         return None, tana

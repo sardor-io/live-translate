@@ -54,7 +54,39 @@ class T(unittest.TestCase):
             o = matn.Oyna(config.yukla()); o.kirish.setPlainText("Hello there friend"); o.tarjima(); self.kut(lambda: "⚠" in o.holat.text()); self.assertEqual(o.chiqish.toPlainText(), ""); self.assertIn("limit", o.holat.text() + "limit")
         finally: del os.environ["FAKE_GOOGLE_FAIL"]; from tarjimon.translate import dam_fayli; os.unlink(dam_fayli())
         self.assertFalse(o.yugurish.isVisible()); self.assertTrue(o.bosish.isEnabled())
-        o.kirish.setPlainText("Bu yerda yozda havo juda issiq bo'ladi"); o.tarjima(); self.assertIn("o'zbekcha", o.holat.text())
+        self.assertEqual(o.til.currentData(), "uz")     # xatoda yo'nalish almashmaydi
+    def yol(self, matn_, manba="", til="uz", javob=None):
+        """(kirish) -> so'rovlar [(manba, til)], oyna. javob: soxta tarjimon."""
+        yol = []
+        class Tj:
+            def __init__(s, c, *a): s.c, s.qoldi, s.xato = c, [], ""
+            def tarjima(s, m, bekor=None): yol.append((s.c.manba, s.c.til)); return [javob(s.c, x) for x in m]
+        config.saqla(config.Config()); o = matn.Oyna(config.yukla()); o.show(); o.manba.setCurrentIndex(o.manba.findData(manba)); o._til_qoy(til); o.kirish.setPlainText(matn_)
+        with mock.patch.object(matn, "Tarjimon", Tj): o.tarjima(); self.kut(lambda: o.holat.text())
+        return yol, o
+    def test_yonalish(self):
+        J = lambda c, x: "Hello, how are you?" if c.til == "en" else None
+        y, o = self.yol("salom qalaysan", javob=J); self.assertEqual(y, [("uz", "en")]); self.assertEqual((o.chiqish.toPlainText(), o.til.currentData()), ("Hello, how are you?", "en")); self.assertIn("O'zbekcha → Inglizcha", o.holat.text())
+        y, o = self.yol("nonushta tayyor", javob=J); self.assertEqual(y, [("", "uz"), ("uz", "en")]); self.assertIn("Hello", o.chiqish.toPlainText())    # tanilmagan: natija o'zgarmagach teskarisiga
+        y, o = self.yol("Good morning", til="en", javob=lambda c, x: "Xayrli tong" if c.til == "uz" else None); self.assertEqual(y, [("", "en"), ("en", "uz")]); self.assertEqual(o.chiqish.toPlainText(), "Xayrli tong")
+        y, o = self.yol("Firefox", javob=lambda c, x: None); self.assertEqual(len(y), 2); self.assertIn("o'zgarmadi", o.holat.text()); self.assertNotIn("✓", o.holat.text())     # cheksiz aylanmaydi
+        y, o = self.yol("salom", manba="uz", til="uz", javob=J); self.assertEqual(y, []); self.assertIn("bir xil", o.holat.text())
+        y, o = self.yol("Guten Morgen", manba="de", javob=lambda c, x: "Xayrli tong"); self.assertEqual(y, [("de", "uz")])
+        o.almash.click(); self.assertEqual((o.manba.currentData(), o.til.currentData(), o.kirish.toPlainText()), ("uz", "de", "Xayrli tong"))
+        if r := os.environ.get("MATN_RASM"): o.grab().save(r + "3.png")
+    def test_manba_xizmatlarga_yetadi(self):
+        from tarjimon.translate.royxat import TURLAR
+        from tarjimon.translate.http import HttpXizmat
+        c = config.Config(); c.manba = "de"
+        with mock.patch.object(HttpXizmat, "_isit"):
+            for tur, k in (("azure", "from"), ("google_cloud", "source"), ("yandex", "sourceLanguageCode"), ("deepl", "source_lang")):
+                a = str(TURLAR[tur].yarat(c, {"kalit": "K"}).sorov(["x"])); b = str(TURLAR[tur].yarat(config.Config(), {"kalit": "K"}).sorov(["x"])); self.assertIn(k, a, tur); self.assertNotIn(k, b, tur)
+        k = []
+        class MM:
+            def __init__(self, **a): k.append((a["source"], a["target"]))
+            def translate(self, t): return "ok"
+        with mock.patch.object(mymemory, "MyMemoryTranslator", MM): mymemory.MyMemory(c).translate(["Guten Morgen"])
+        self.assertEqual(k, [("de-DE", "uz-UZ")])
     def test_eski_javob_chiqmaydi(self):
         config.saqla(config.Config()); o = matn.Oyna(config.yukla()); o.kirish.setPlainText("Downloads one"); o.tarjima(); o._tozala(); QTest.qWait(700); self.assertEqual(o.chiqish.toPlainText(), "")
     def test_email(self):

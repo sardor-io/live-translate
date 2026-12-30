@@ -14,10 +14,13 @@ va uchun bilan ham emas yoki lekin ammo agar bu shu ular biz siz men uning
 bo'lib bo'ladi bo'lgan bo'lsa bo'ldi kerak mumkin yo'q juda faqat hamma barcha
 keyin oldin hozir bugun kun yil esa edi ekan deb kabi qadar orqali haqida
 yangi katta kichik yaxshi qanday nima qayerda sozlamalar saqlash bekor qilish
+salom assalomu alaykum rahmat iltimos xayr qalay qalaysan qalaysiz yaxshimisiz qayerda qayerga qachon nega
+dunyo
 o'chirish ochish yopish chiqish kirish qidirish fayl oyna qo'shish
 """.split())
 _UZ_QOSHIMCHA = re.compile(
     r"(lar|lari|larni|larning|larga|larda|lardan|ning|dagi|moqda|digan|"
+    r"yap(?:man|san|siz|miz)|asan|aysan|asiz|aysiz|misiz|misan|"
     r"ishi|yapti|adi|ydi|gan|dir|shda|shga|imiz|ingiz)$")
 # inglizcha/turkcha-lotin tasodifiy mosliklar (began, organ, similar...)
 _ISTISNO = set("""began organ slogan pagan vegan hogan dollar similar solar collar

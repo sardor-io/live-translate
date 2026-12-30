@@ -9,7 +9,7 @@ class Google:
     nom = "Google"
 
     def __init__(self, cfg, soz=None):
-        self.til = cfg.til
+        self.til, self.manba = cfg.til, getattr(cfg, "manba", "")
 
     def translate(self, lines):
         qismlar, joriy, uzun = [], [], 0
@@ -23,7 +23,7 @@ class Google:
             qismlar.append(joriy)
         out = []
         for q in qismlar:
-            j = GoogleTranslator(source="auto", target=self.til).translate("\n".join(q))
+            j = GoogleTranslator(source=self.manba or "auto", target=self.til).translate("\n".join(q))
             j = [x.strip() for x in (j or "").split("\n")]
             if len(j) != len(q):
                 raise ValueError("qatorlar soni mos emas")

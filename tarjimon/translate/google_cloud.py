@@ -11,7 +11,7 @@ class GoogleCloud(HttpXizmat):
         return {"X-goog-api-key": self.soz.get("kalit", "")}
 
     def sorov(self, qism):
-        return None, {"q": qism, "target": self.til, "format": "text"}
+        return None, {"q": qism, "target": self.til, "format": "text", **({"source": self.manba} if self.manba else {})}
 
     def javob(self, j):
         return [x["translatedText"] for x in j["data"]["translations"]]

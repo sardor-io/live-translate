@@ -43,13 +43,19 @@ class Oyna(QWidget):
             m.setFont(f)
             m.setAccessibleName(nom)
         self.kirish.setTabChangesFocus(True)
-        self.til = QComboBox()
-        for k, n in config.TILLAR.items():
-            self.til.addItem(n, k)
-        self.til.setToolTip("Tarjima tili")
-        self.til.setAccessibleName("Tarjima tili")
+        self.manba, self.til = QComboBox(), QComboBox()
+        self.manba.addItem("Avto", "")
+        for c, izoh in ((self.manba, "Matn tili"), (self.til, "Tarjima tili")):
+            for k, n in config.TILLAR.items():
+                c.addItem(n, k)
+            c.setToolTip(izoh)
+            c.setAccessibleName(izoh)
         self.til.setCurrentIndex(max(0, self.til.findData(cfg.matn_til or cfg.til)))
         self.til.activated.connect(self._til)
+        self.manba.activated.connect(self._qayta)
+        # o'zbekcha matn yozilganda tarjima shu tilga o'tadi
+        self.boshqa = self.til.currentData() if self.til.currentData() != "uz" else "en"
+        self.almash = self._tugma("almashtirish", "Tillarni almashtirish", self._almash)
         self.bosish = self._tugma("tarjima", "Tarjima qilish (Ctrl+Enter)", self.tarjima, "#ffffff")
         self.bosish.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.bosish.setStyleSheet(
@@ -71,6 +77,8 @@ class Oyna(QWidget):
         orta.addWidget(self.joyla)
         orta.addWidget(self.tozala)
         orta.addStretch(1)
+        orta.addWidget(self.manba)
+        orta.addWidget(self.almash)
         orta.addWidget(self.til)
         orta.addWidget(self.bosish)
         ost.addWidget(self.holat, 1)
@@ -102,7 +110,12 @@ class Oyna(QWidget):
         return b
 
     def _sorov(self):
-        return self.kirish.toPlainText().rstrip(), self.til.currentData()
+        return self.kirish.toPlainText().rstrip(), self.manba.currentData(), self.til.currentData()
+
+    def _til_qoy(self, kod):
+        self.til.setCurrentIndex(self.til.findData(kod))
+        if kod != "uz":
+            self.boshqa = kod
 
     def _yangila(self):
         bor = bool(self.kirish.toPlainText().strip())
@@ -120,12 +133,26 @@ class Oyna(QWidget):
 
     def _til(self):
         """Tanlangan til eslab qolinadi (ekran tarjimasi tiliga tegmaydi)."""
+        self._til_qoy(self.til.currentData())
         try:
             c = config.yukla()
             c.matn_til = self.til.currentData()
             config.saqla(c)
         except (SystemExit, OSError) as e:
             print(f"til saqlanmadi: {e}", flush=True)
+        self._qayta()
+
+    def _almash(self):
+        """Tillar o'rnini almashtirish, tarjima asl matn o'rniga o'tadi."""
+        manba, til = self.manba.currentData(), self.til.currentData()
+        yangi = manba or (self.boshqa if til == "uz" else "uz")
+        self.manba.setCurrentIndex(self.manba.findData(til if manba else ""))
+        self._til_qoy(yangi)
+        if m := self.chiqish.toPlainText():
+            self.kirish.setPlainText(m)
+        self._qayta()
+
+    def _qayta(self):
         if self.chiqish.toPlainText() or self.ish:
             self.tarjima()
         self._yangila()
@@ -148,28 +175,33 @@ class Oyna(QWidget):
         QApplication.clipboard().setText(self.chiqish.toPlainText())
         self._xabar("✓ Nusxalandi")
 
-    def tarjima(self):
-        matn, til = self._sorov()
-        if not matn.strip() or self.ish == (matn, til):     # qayta bosish ketayotgan tarjimani uzmasin
+    def tarjima(self, majburiy=""):
+        """majburiy: avto rejimda aniqlangan matn tili (yo'nalish shu tufayli o'zi almashtirildi)."""
+        matn, manba, til = self._sorov()
+        if not matn.strip() or self.ish == (matn, manba, til):  # qayta bosish ketayotgan tarjimani uzmasin
             return
+        if not manba and til == "uz" and filtr.ozbekcha(matn):
+            self._til_qoy(self.boshqa)
+            til, majburiy = self.boshqa, "uz"
         self.bekor.set()
         self.bekor = bekor = threading.Event()
         self.raqam += 1
         raqam = self.raqam
-        if til == "uz" and filtr.ozbekcha(matn):
-            self.ish = None
-            self.chiqish.clear()
-            self._yangila()
-            self._xabar("Matn o'zbekcha. Boshqa tilni tanlang", True)
-            return
-        self.ish, self.boshi = (matn, til), time.monotonic()
         self.chiqish.clear()
+        if manba == til:
+            self.ish = None
+            self._yangila()
+            self._xabar("⚠ Ikkala til bir xil", True)
+            return
+        self.ish, self.boshi, self.majburiy = (matn, manba, til), time.monotonic(), majburiy
         self._xabar("")
         self._yangila()
-        if til not in self.tarjimonlar:         # har til uchun bitta: keshi saqlanadi
+        kalit = (manba or majburiy, til)
+        if kalit not in self.tarjimonlar:       # har yo'nalish uchun bitta: keshi saqlanadi
             c = config.Config(**{**vars(self.cfg), "til": til})
-            self.tarjimonlar[til] = Tarjimon(c, lambda m: print(m, flush=True), dam_fayli())
-        t = self.tarjimonlar[til]
+            c.manba = kalit[0]
+            self.tarjimonlar[kalit] = Tarjimon(c, lambda m: print(m, flush=True), dam_fayli())
+        t = self.tarjimonlar[kalit]
 
         def ish():
             try:
@@ -185,14 +217,26 @@ class Oyna(QWidget):
 
         threading.Thread(target=ish, daemon=True).start()
 
-    def _tayyor(self, raqam, matn, xato):
+    def _tayyor(self, raqam, javob, xato):
         if raqam != self.raqam:
             return
+        matn, manba, til = self.ish
         self.ish = None
-        self.chiqish.setPlainText(matn)
+        ozgarmadi = not xato and filtr.bir_xil(matn, javob)
+        if ozgarmadi and not manba and not self.majburiy:
+            # matn allaqachon shu tilda ekan: teskari yo'nalishda bir marta urinib ko'ramiz
+            self._til_qoy(self.boshqa if til == "uz" else "uz")
+            self.tarjima("uz" if til == "uz" else til)
+            return
+        self.chiqish.setPlainText(javob)
         self._yangila()
-        self._xabar(("⚠ Bir qismi tarjima bo'lmadi. " if matn else "⚠ ") + xato if xato
-                    else f"✓ {time.monotonic() - self.boshi:.1f} s", bool(xato))
+        if xato:
+            self._xabar(("⚠ Bir qismi tarjima bo'lmadi. " if javob else "⚠ ") + xato, True)
+        elif ozgarmadi:
+            self._xabar("⚠ Matn o'zgarmadi. Matn tilini tanlab ko'ring", True)
+        else:
+            yon = f"{config.TILLAR[self.majburiy]} → {config.TILLAR[til]}   " if self.majburiy else ""
+            self._xabar(f"✓ {yon}{time.monotonic() - self.boshi:.1f} s")
 
 
 def och():

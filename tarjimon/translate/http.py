@@ -10,6 +10,7 @@ class HttpXizmat:
     chegara_soni, chegara_belgi = 100, 9000
 
     def __init__(self, cfg, soz):
+        self.manba = getattr(cfg, "manba", "")     # asl matn tili, bo'sh: xizmat o'zi aniqlaydi
         self.til, self.timeout, self.soz = cfg.til, min(cfg.timeout, 5.0), soz
         self.url = os.environ.get(f"TARJIMON_URL_{type(self).__name__.upper()}", self.url)
         self.s = requests.Session()         # ulanish ochiq turadi: keyingi so'rovlar tezroq

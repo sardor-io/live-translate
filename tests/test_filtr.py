@@ -27,4 +27,7 @@ class T(unittest.TestCase):
         self.assertTrue(filtr.bir_xil("Firefox", "Firefox"))
         self.assertFalse(filtr.bir_xil("Settings", "Sozlamalar"))
 
+    def test_qisqa_ozbekcha(self):
+        for t in ("salom qalaysan", "Salom dunyo", "qayerga borasan", "yaxshimisiz", "nima qilyapsan"): self.assertTrue(filtr.ozbekcha(t), t)
+        for t in ("hello how are you", "Asian artisan market", "Nissan and partisan news", "Good morning", "Save your changes"): self.assertFalse(filtr.ozbekcha(t), t)
 unittest.main()

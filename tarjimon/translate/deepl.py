@@ -17,7 +17,8 @@ class DeepL(HttpXizmat):
         return {"Authorization": f"DeepL-Auth-Key {self.soz.get('kalit', '')}"}
 
     def sorov(self, qism):
-        return None, {"text": qism, "target_lang": {"en": "EN-US"}.get(self.til, self.til.upper())}
+        return None, {"text": qism, "target_lang": {"en": "EN-US"}.get(self.til, self.til.upper()),
+                      **({"source_lang": self.manba.upper()} if self.manba else {})}
 
     def javob(self, j):
         return [x["text"] for x in j["translations"]]

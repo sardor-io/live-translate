@@ -14,7 +14,7 @@ class Azure(HttpXizmat):
         return h
 
     def sorov(self, qism):
-        return {"api-version": "3.0", "to": self.til}, [{"Text": t} for t in qism]
+        return {"api-version": "3.0", "to": self.til, **({"from": self.manba} if self.manba else {})}, [{"Text": t} for t in qism]
 
     def javob(self, j):
         return [x["translations"][0]["text"] for x in j]
