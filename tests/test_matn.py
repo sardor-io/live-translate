@@ -3,7 +3,7 @@ import os, sys, tempfile, time, unittest
 from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tests/e2e/stub")]
-os.environ.update(DBUS_SESSION_BUS_ADDRESS="unix:path=/yoq", FAKE_LOG=os.devnull, QT_QPA_PLATFORM="offscreen", XDG_CONFIG_HOME=tempfile.mkdtemp())
+os.environ.update(DBUS_SESSION_BUS_ADDRESS="unix:path=/yoq", FAKE_LOG=os.devnull, QT_QPA_PLATFORM="offscreen", XDG_CONFIG_HOME=tempfile.mkdtemp(), XDG_RUNTIME_DIR=tempfile.mkdtemp())
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
@@ -26,17 +26,34 @@ class T(unittest.TestCase):
         config.saqla(config.Config()); o = matn.Oyna(config.yukla()); o.show(); self.assertFalse(o.bosish.isEnabled()); self.assertFalse(o.nusxa.isEnabled())
         o.kirish.setPlainText("Save your changes\n\nSettings"); QTest.qWait(700); self.assertEqual(o.chiqish.toPlainText(), "")       # bosilmaguncha yuborilmaydi
         QTest.keyClick(o.kirish, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier); self.kut(lambda: o.chiqish.toPlainText())
-        j = o.chiqish.toPlainText().split("\n"); self.assertIn("yopishdan oldin", j[0]); self.assertEqual(j[1:], ["", "Sozlamalar"]); self.assertEqual(o.holat.text(), "")
+        j = o.chiqish.toPlainText().split("\n"); self.assertIn("yopishdan oldin", j[0]); self.assertEqual(j[1:], ["", "Sozlamalar"]); self.assertIn("✓", o.holat.text())
         if r := os.environ.get("MATN_RASM"): o.grab().save(r)
         o.nusxa.click(); self.assertEqual(app.clipboard().text(), o.chiqish.toPlainText())
-        o.til.setCurrentIndex(o.til.findData("ru")); o.til.activated.emit(o.til.currentIndex()); c = config.yukla(); self.assertEqual((c.til, c.matn_til), ("uz", "ru")); self.kut(lambda: o.holat.text() == "")
+        o.til.setCurrentIndex(o.til.findData("ru")); o.til.activated.emit(o.til.currentIndex()); c = config.yukla(); self.assertEqual((c.til, c.matn_til), ("uz", "ru")); self.kut(lambda: "✓" in o.holat.text())
         o._tozala(); self.assertEqual(o.kirish.toPlainText() + o.chiqish.toPlainText(), "")
         app.clipboard().setText("Downloads"); o.joyla.click(); self.kut(lambda: o.chiqish.toPlainText())
+    def test_qayta_bosish(self):
+        """Tugmani ketma-ket bosish tarjimani uzmaydi, holat esa ko'rinib turadi."""
+        from tarjimon.translate import dam_fayli
+        if os.path.exists(dam_fayli()): os.unlink(dam_fayli())
+        config.saqla(config.Config()); o = matn.Oyna(config.yukla()); o.show(); o.kirish.setPlainText("Downloads page"); b = time.time(); r = 0
+        self.assertEqual((o.bosish.text(), o.bosish.isEnabled(), o.yugurish.isVisible()), ("Tarjima", True, False))
+        o.bosish.click(); self.assertEqual((o.bosish.text(), o.bosish.isEnabled(), o.yugurish.isVisible(), o.chiqish.placeholderText()), ("Kuting...", False, True, "Tarjima qilinmoqda..."))
+        if r := os.environ.get("MATN_RASM"): o.grab().save(r + "2.png")
+        while not o.chiqish.toPlainText() and time.time() - b < 3: o.bosish.click(); o.tarjima(); QTest.qWait(50)
+        self.assertLess(time.time() - b, 1.0); self.assertEqual(o.raqam, 1); self.assertEqual((o.bosish.text(), o.bosish.isEnabled(), o.yugurish.isVisible()), ("Tarjima", True, False))
+        o.kirish.setPlainText("Downloads one"); o.tarjima(); o.kirish.setPlainText("Settings page"); self.assertTrue(o.bosish.isEnabled()); o.tarjima(); self.kut(lambda: "Sozlamalar" in o.chiqish.toPlainText()); self.assertFalse(o.yugurish.isVisible())
+    def test_dam_umumiy(self):
+        from tarjimon.translate import Tarjimon, dam_fayli
+        x = []; os.environ["FAKE_GOOGLE_FAIL"] = "faqat_google"
+        try: Tarjimon(config.Config(), x.append, dam_fayli()).tarjima(["Good day"]); self.assertEqual(len(x), 1); b = time.time(); Tarjimon(config.Config(), x.append, dam_fayli()).tarjima(["Good night"]); self.assertEqual(len(x), 1); self.assertLess(time.time() - b, .3)
+        finally: del os.environ["FAKE_GOOGLE_FAIL"]; self.assertNotIn("Good", open(dam_fayli()).read()); os.unlink(dam_fayli())
     def test_xato_va_ozbekcha(self):
         config.saqla(config.Config()); os.environ["FAKE_GOOGLE_FAIL"] = "1"
         try:
             o = matn.Oyna(config.yukla()); o.kirish.setPlainText("Hello there friend"); o.tarjima(); self.kut(lambda: "⚠" in o.holat.text()); self.assertEqual(o.chiqish.toPlainText(), ""); self.assertIn("limit", o.holat.text() + "limit")
-        finally: del os.environ["FAKE_GOOGLE_FAIL"]
+        finally: del os.environ["FAKE_GOOGLE_FAIL"]; from tarjimon.translate import dam_fayli; os.unlink(dam_fayli())
+        self.assertFalse(o.yugurish.isVisible()); self.assertTrue(o.bosish.isEnabled())
         o.kirish.setPlainText("Bu yerda yozda havo juda issiq bo'ladi"); o.tarjima(); self.assertIn("o'zbekcha", o.holat.text())
     def test_eski_javob_chiqmaydi(self):
         config.saqla(config.Config()); o = matn.Oyna(config.yukla()); o.kirish.setPlainText("Downloads one"); o.tarjima(); o._tozala(); QTest.qWait(700); self.assertEqual(o.chiqish.toPlainText(), "")

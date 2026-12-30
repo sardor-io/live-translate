@@ -1,16 +1,17 @@
 """Matn tarjimasi oynasi: yozilgan yoki joylangan matn. Faqat tugma bosilganda yuboriladi."""
 import sys
 import threading
+import time
 
 from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QPlainTextEdit,
-                             QToolButton, QVBoxLayout, QWidget)
+                             QProgressBar, QToolButton, QVBoxLayout, QWidget)
 
 from . import config, filtr
 from .ikonka import ikon
 from .qulf import qulfla
-from .translate import Tarjimon
+from .translate import Tarjimon, dam_fayli
 from .translate.mymemory import _bolak
 
 BOLAK = 1500        # uzun abzats shuncha belgidan gap chegarasida bo'linadi
@@ -31,6 +32,7 @@ class Oyna(QWidget):
     def __init__(self, cfg):
         super().__init__()
         self.cfg, self.raqam, self.bekor, self.tarjimonlar = cfg, 0, threading.Event(), {}
+        self.ish = None         # hozir tarjima qilinayotgan (matn, til)
         self.setWindowTitle("Matn tarjimasi")
         self.resize(620, 520)
         self.kirish = QPlainTextEdit(placeholderText="Matn")
@@ -49,8 +51,18 @@ class Oyna(QWidget):
         self.til.setCurrentIndex(max(0, self.til.findData(cfg.matn_til or cfg.til)))
         self.til.activated.connect(self._til)
         self.bosish = self._tugma("tarjima", "Tarjima qilish (Ctrl+Enter)", self.tarjima, "#ffffff")
-        self.bosish.setStyleSheet("QToolButton{background:#2857d0;border-radius:18px;padding:8px 18px}"
-                                  "QToolButton:hover{background:#2f62e0}QToolButton:disabled{background:#8c9cc8}")
+        self.bosish.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.bosish.setStyleSheet(
+            "QToolButton{background:#2857d0;color:white;font-weight:600;border:none;border-radius:19px;padding:8px 18px}"
+            "QToolButton:hover{background:#3b6df0}QToolButton:pressed{background:#173a94}"
+            "QToolButton:disabled{background:#9aa7cc;color:#eef1fa}")
+        self.yugurish = QProgressBar(minimum=0, maximum=0, textVisible=False)
+        self.yugurish.setFixedHeight(5)
+        self.yugurish.setStyleSheet("QProgressBar{border:none;background:transparent}"
+                                    "QProgressBar::chunk{background:#2857d0;border-radius:2px}")
+        joy = self.yugurish.sizePolicy()
+        joy.setRetainSizeWhenHidden(True)
+        self.yugurish.setSizePolicy(joy)
         self.joyla = self._tugma("joylash", "Nusxalangan matnni qo'yib, tarjima qilish", self._joyla)
         self.tozala = self._tugma("yopish", "Tozalash", self._tozala)
         self.nusxa = self._tugma("nusxa", "Tarjimani nusxalash", self._nusxa)
@@ -68,6 +80,7 @@ class Oyna(QWidget):
         q.setSpacing(10)
         q.addWidget(self.kirish, 1)
         q.addLayout(orta)
+        q.addWidget(self.yugurish)
         q.addWidget(self.chiqish, 1)
         q.addLayout(ost)
         for t in ("Ctrl+Return", "Ctrl+Enter"):
@@ -88,9 +101,16 @@ class Oyna(QWidget):
         b.clicked.connect(lambda: ish())
         return b
 
+    def _sorov(self):
+        return self.kirish.toPlainText().rstrip(), self.til.currentData()
+
     def _yangila(self):
         bor = bool(self.kirish.toPlainText().strip())
-        self.bosish.setEnabled(bor)
+        band = self.ish is not None and self.ish == self._sorov()
+        self.bosish.setEnabled(bor and not band)
+        self.bosish.setText("Kuting..." if band else "Tarjima")
+        self.yugurish.setVisible(self.ish is not None)
+        self.chiqish.setPlaceholderText("Tarjima qilinmoqda..." if self.ish else "")
         self.tozala.setEnabled(bor or bool(self.chiqish.toPlainText()))
         self.nusxa.setEnabled(bool(self.chiqish.toPlainText()))
 
@@ -106,8 +126,9 @@ class Oyna(QWidget):
             config.saqla(c)
         except (SystemExit, OSError) as e:
             print(f"til saqlanmadi: {e}", flush=True)
-        if self.chiqish.toPlainText():
+        if self.chiqish.toPlainText() or self.ish:
             self.tarjima()
+        self._yangila()
 
     def _joyla(self):
         if m := QApplication.clipboard().text():
@@ -117,6 +138,7 @@ class Oyna(QWidget):
     def _tozala(self):
         self.bekor.set()
         self.raqam += 1
+        self.ish = None
         self.kirish.clear()
         self.chiqish.clear()
         self._xabar("")
@@ -127,21 +149,26 @@ class Oyna(QWidget):
         self._xabar("✓ Nusxalandi")
 
     def tarjima(self):
-        matn, til = self.kirish.toPlainText().rstrip(), self.til.currentData()
-        if not matn.strip():
+        matn, til = self._sorov()
+        if not matn.strip() or self.ish == (matn, til):     # qayta bosish ketayotgan tarjimani uzmasin
             return
         self.bekor.set()
         self.bekor = bekor = threading.Event()
         self.raqam += 1
         raqam = self.raqam
         if til == "uz" and filtr.ozbekcha(matn):
+            self.ish = None
             self.chiqish.clear()
+            self._yangila()
             self._xabar("Matn o'zbekcha. Boshqa tilni tanlang", True)
             return
-        self._xabar("...")
+        self.ish, self.boshi = (matn, til), time.monotonic()
+        self.chiqish.clear()
+        self._xabar("")
+        self._yangila()
         if til not in self.tarjimonlar:         # har til uchun bitta: keshi saqlanadi
             c = config.Config(**{**vars(self.cfg), "til": til})
-            self.tarjimonlar[til] = Tarjimon(c, lambda m: print(m, flush=True))
+            self.tarjimonlar[til] = Tarjimon(c, lambda m: print(m, flush=True), dam_fayli())
         t = self.tarjimonlar[til]
 
         def ish():
@@ -161,8 +188,11 @@ class Oyna(QWidget):
     def _tayyor(self, raqam, matn, xato):
         if raqam != self.raqam:
             return
+        self.ish = None
         self.chiqish.setPlainText(matn)
-        self._xabar(("⚠ Bir qismi tarjima bo'lmadi. " if matn else "⚠ ") + xato if xato else "", bool(xato))
+        self._yangila()
+        self._xabar(("⚠ Bir qismi tarjima bo'lmadi. " if matn else "⚠ ") + xato if xato
+                    else f"✓ {time.monotonic() - self.boshi:.1f} s", bool(xato))
 
 
 def och():

@@ -19,7 +19,7 @@ from .capture import Suratchi
 from .overlay import Overlay
 from .qulf import ochiqmi
 from .scroll import Tinglovchi
-from .translate import Tarjimon
+from .translate import Tarjimon, dam_fayli
 
 SORASH = 0.35        # ekran o'zgarishini tekshirish oralig'i, soniya
 T0 = time.monotonic()
@@ -111,7 +111,7 @@ class Boshqaruv(QObject):
         self.cfg = cfg
         self.overlay = Overlay(cfg)
         self.suratchi = Suratchi()
-        self.tarjimon = tarjimon or Tarjimon(cfg, self.xabar.emit)
+        self.tarjimon = tarjimon or Tarjimon(cfg, self.xabar.emit, dam_fayli())
         self.versiya, self.oxirgi = 0, 0.0
         self.qayta = False          # ekran o'zgarmasa ham qaytadan tarjima qilish
         self.faol = False           # "Tarjima qilish" bosilganmi
@@ -466,7 +466,12 @@ class Boshqaruv(QObject):
             return
         self.xabarlar.clear()
         self.eski = None
-        self.tarjimon = Tarjimon(self.cfg, self.xabar.emit)
+        if not kutma:       # sozlama saqlandi: kalit tuzatilgan bo'lishi mumkin, hammasi qayta sinalsin
+            try:
+                os.unlink(dam_fayli())
+            except OSError:
+                pass
+        self.tarjimon = Tarjimon(self.cfg, self.xabar.emit, dam_fayli())
         self.overlay.q.rejim, self.overlay.q.oila = self.cfg.rejim, self.cfg.shrift
         self.overlay.til(self.cfg.til)
         self.qayta = self.faol

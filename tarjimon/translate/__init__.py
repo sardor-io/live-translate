@@ -1,4 +1,6 @@
 """Tarjima: kesh va xizmatlar zanjiri (birinchisi ishlamasa keyingisi)."""
+import json
+import os
 import time
 from collections import OrderedDict
 
@@ -8,9 +10,15 @@ from .royxat import TURLAR
 KESH_CHEGARA = 5000
 
 
+def dam_fayli():
+    """Cheklangan xizmatlar ro'yxati: ekran va matn oynasi bir-biridan bilib oladi (matnlar yozilmaydi)."""
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}",
+                        "ekran-tarjima-dam.json")
+
+
 class Tarjimon:
-    def __init__(self, cfg, ogohlantir=print):
-        self.cfg, self.ogohlantir = cfg, ogohlantir
+    def __init__(self, cfg, ogohlantir=print, dam_fayl=None):
+        self.cfg, self.ogohlantir, self.dam_fayl = cfg, ogohlantir, dam_fayl
         self.kesh = OrderedDict()
         self.dam = {}               # xizmat nomi -> qachongacha chaqirilmaydi
         self.qoldi = []             # oxirgi chaqiruvda tarjima bo'lmagan matnlar
@@ -27,6 +35,25 @@ class Tarjimon:
                     ogohlantir(f"{t.nom}: kalit kiritilmagan")
         if not self.zanjir:
             ogohlantir("Birorta tarjima xizmati yoqilmagan. Sozlamalarni oching")
+
+    def _dam(self, nom, soniya=None):
+        """Xizmat hozir dam olyaptimi; soniya berilsa, shuncha vaqtga dam beradi."""
+        hozir, d = time.time(), self.dam
+        if self.dam_fayl:
+            try:
+                with open(self.dam_fayl) as f:
+                    d = {k: float(v) for k, v in json.load(f).items()}
+            except (OSError, ValueError, AttributeError, TypeError):
+                d = {}
+        if soniya is None:
+            return 0 < d.get(nom, 0) - hozir < 3600     # soat o'zgarsa abadiy qolib ketmasin
+        d[nom] = hozir + soniya
+        if self.dam_fayl:
+            try:
+                with open(self.dam_fayl, "w") as f:
+                    json.dump(d, f)
+            except OSError:
+                pass
 
     def _kalit(self, b, t):
         return (b.nom, self.cfg.til, t)
@@ -60,7 +87,7 @@ class Tarjimon:
             yangi = [t for t in dict.fromkeys(matnlar) if t not in natija]
             if not yangi or (bekor and bekor.is_set()):
                 break
-            if time.monotonic() < self.dam.get(b.nom, 0):
+            if self._dam(b.nom):
                 self.xato = self.xato or f"{b.nom} vaqtincha cheklangan"
                 continue
             try:
@@ -73,7 +100,7 @@ class Tarjimon:
             except Exception as e:
                 print(f"{b.nom} xatosi: {type(e).__name__}", flush=True)
                 self.xato = f"{b.nom}: {b.izoh(e)}"
-                self.dam[b.nom] = time.monotonic() + b.dam(e)
+                self._dam(b.nom, b.dam(e))
                 keyingi = self.zanjir[i + 1].nom if i + 1 < len(self.zanjir) else None
                 self.ogohlantir(f"{b.nom}: {b.izoh(e)}" +
                                 (f". {keyingi} ishlatiladi" if keyingi else ""))
