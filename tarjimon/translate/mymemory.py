@@ -19,14 +19,14 @@ def _manba(t):
     return "ru" if kir > len(t) * 0.3 else "uz" if filtr.ozbekcha(t) else "en"
 
 
-def _bolak(t):
+def _bolak(t, chegara=CHEGARA):
     out, joriy = [], ""
     for g in re.split(r"(?<=[.!?;,]) ", t):
-        while len(g) > CHEGARA:
-            i = g.rfind(" ", 0, CHEGARA)
-            i = i if i > 0 else CHEGARA
+        while len(g) > chegara:
+            i = g.rfind(" ", 0, chegara)
+            i = i if i > 0 else chegara
             out, joriy, g = out + ([joriy] if joriy else []) + [g[:i]], "", g[i:].strip()
-        if joriy and len(joriy) + len(g) + 1 > CHEGARA:
+        if joriy and len(joriy) + len(g) + 1 > chegara:
             out.append(joriy)
             joriy = g
         else:
@@ -40,12 +40,19 @@ class MyMemory:
 
     def __init__(self, cfg, soz=None):
         self.til = cfg.til
+        # ixtiyoriy: xizmatga har so'rovda yuboriladi, evaziga kunlik limit 5 000 emas, 50 000 belgi
+        self.email = (soz or {}).get("email", "").strip()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", self.email):
+            self.email = None
 
     def _sorov(self, matn, manba):
-        tr = MyMemoryTranslator(source=KODLAR[manba], target=KODLAR.get(self.til, self.til))
+        tr = MyMemoryTranslator(source=KODLAR[manba], target=KODLAR.get(self.til, self.til),
+                                email=self.email)
         j = html.unescape(tr.translate(matn) or "")
         if "MYMEMORY WARNING" in j.upper():     # limit xabari tarjima o'rnida keladi
             raise TooManyRequests()
+        if "INVALID EMAIL" in j.upper():
+            raise ValueError("email")
         return j
 
     def _paket(self, manba, matnlar):
@@ -88,6 +95,8 @@ class MyMemory:
         return [natija.get(t, "") for t in lines]
 
     def izoh(self, e):
+        if isinstance(e, ValueError) and str(e) == "email":
+            return "email qabul qilinmadi"
         return "kunlik bepul limit tugagan" if isinstance(e, TooManyRequests) \
             else f"tarjima ishlamadi ({type(e).__name__})"
 

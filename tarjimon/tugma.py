@@ -4,7 +4,8 @@ import dbus
 DASTUR = "ekran-tarjima.desktop"
 AMALLAR = {"_launch": ("Ochish va yopish", "Pastdagi panel chiqadi, yana bossangiz dastur yopiladi"),
            "asl": ("Darhol tarjima qilish", "Dasturni ochib, ekranni birdan tarjima qiladi. "
-                                            "Yana bossangiz asl matn qaytadi")}
+                                            "Yana bossangiz asl matn qaytadi"),
+           "matn": ("Matn tarjimasi", "Matn yozib yoki joylab tarjima qilinadigan oynani ochadi")}
 XATO = dbus.exceptions.DBusException
 
 

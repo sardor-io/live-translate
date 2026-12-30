@@ -3,6 +3,7 @@
 
   ekran_tarjima.py         yoqish / o'chirish
   ekran_tarjima.py --sozlama  sozlamalar oynasi
+  ekran_tarjima.py --matn  matn tarjimasi oynasi
   ekran_tarjima.py --asl   "Tarjima qilish" / "Asl matn" tugmasi (yopiq bo'lsa ochib, darhol tarjima qiladi)
 """
 import fcntl
@@ -31,12 +32,16 @@ def yubor(buyruq, kutish=3.0):
 
 
 def main():
-    if "--sozlama" in sys.argv[1:]:
-        # dastur ishlab tursa, oynani o'zi ochadi: panel va xiralikni yashirib turishi uchun
-        if "--ichki" not in sys.argv[1:] and yubor("sozlama", 0.2):
-            return 0
-        from tarjimon.sozlama import och
-        return och(lambda: yubor("yangila", 0.2))
+    for nom in ("sozlama", "matn"):
+        if f"--{nom}" in sys.argv[1:]:
+            # dastur ishlab tursa, oynani o'zi ochadi: panel va xiralikni yashirib turishi uchun
+            if "--ichki" not in sys.argv[1:] and yubor(nom, 0.2):
+                return 0
+            if nom == "matn":
+                from tarjimon.matn import och
+                return och()
+            from tarjimon.sozlama import och
+            return och(lambda: yubor("yangila", 0.2))
     buyruq = "asl" if "--asl" in sys.argv[1:] else "chiq"
     # Qulfni yadro ushlaydi: jarayon qanday tugasa ham o'zi bo'shaydi
     qulf = open(QULF, "w")

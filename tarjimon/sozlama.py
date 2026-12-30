@@ -1,6 +1,4 @@
 """Sozlamalar oynasi: tarjima xizmatlari (kartochkalar) va umumiy sozlamalar."""
-import fcntl
-import os
 import sys
 import threading
 import time
@@ -13,11 +11,12 @@ from PyQt6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QDoubleSp
 
 from . import config, tugma
 from .ikonka import ikon, yorliq
+from .qulf import qulfla
 from .translate.royxat import TURLAR
 from .tugma_oyna import TugmaMaydon, bolaklar, ogoh
 
 NAMUNA = "Save your changes before closing the window."
-TUGMA_IKON = {"_launch": "yoqish", "asl": "chaqmoq"}
+TUGMA_IKON = {"_launch": "yoqish", "asl": "chaqmoq", "matn": "matn"}
 YASHIL, QIZIL, SARIQ = "#2e9e5b", "#d64545", "#b7791f"
 
 
@@ -369,8 +368,8 @@ class Oyna(QWidget):
     def qosh_xizmat(self, tur):
         k = self._karta({"tur": tur, "yoqilgan": True})
         # odam ataylab qo'shgan API bepul xizmatlardan oldin ishlatilsin
-        while k.tur.maydonlar and (i := self.kartalar.index(k)) > 0 \
-                and not self.kartalar[i - 1].tur.maydonlar:
+        while k.tur.kalitli and (i := self.kartalar.index(k)) > 0 \
+                and not self.kartalar[i - 1].tur.kalitli:
             self.sur(k, -1)
         self._strelkalar()
         self.ozgardi()
@@ -432,27 +431,8 @@ class Oyna(QWidget):
         self.saqlandi()
 
 
-def _qulfla():
-    """Ochiq qulf fayli yoki None (sozlamalar oynasi boshqa jarayonda ochiq)."""
-    papka = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-    qulf = open(os.path.join(papka, "ekran-tarjima-sozlama.lock"), "w")
-    try:
-        fcntl.flock(qulf, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return qulf
-    except BlockingIOError:
-        qulf.close()
-        return None
-
-
-def ochiqmi():
-    q = _qulfla()
-    if q:
-        q.close()
-    return q is None
-
-
 def och(saqlandi):
-    qulf = _qulfla()
+    qulf = qulfla("sozlama")
     if qulf is None:
         print("Sozlamalar oynasi allaqachon ochiq")
         return 0

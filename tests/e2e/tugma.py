@@ -20,6 +20,11 @@ ok("boshida tanlanmagan", tugma.oqi("_launch") == tugma.oqi("asl") == 0)
 b = tugma.band(M | ord("D")); ok("band tugma egasi bilan topiladi", b and b[1] == "Peek at Desktop" and b[3] == "KWin", b and b[:4])
 ok("bo'sh tugma", tugma.band(M | SH | ord("U")) is None)
 k = Klaviatura()
+# yangilanishdan keyingi holat: KDE yorliqning eski ("matn" amali yo'q) nusxasini ko'rgan
+F = T / "data/applications/ekran-tarjima.desktop"; toliq = F.read_text(); F.write_text(toliq.split("[Desktop Action matn]")[0].replace("asl;matn;sozlama;", "asl;")); time.sleep(1); tugma.yoz("asl", M | SH | ord("Y")); time.sleep(.5)
+F.write_text(toliq); time.sleep(1); tugma.yoz("matn", M | SH | ord("K")); time.sleep(.3); k.bos(125, 42, 37)
+bormi = lambda: subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", f"{ROOT}/ekran_tarjima.py --matn"], capture_output=True, text=True).stdout.split()
+ok("yangi amal KDE qayta yoqilmasdan ishlaydi", kut(bormi, 4) is not None); [os.kill(int(i), signal.SIGTERM) for i in bormi()]; tugma.yoz("asl", 0); tugma.yoz("matn", 0)
 for nom, q, ks in (("Win+Shift+U", M | SH | ord("U"), (125, 42, 22)), ("Win+Y", M | ord("Y"), (125, 21)), ("Alt+T", AL | ord("T"), (56, 20)), ("Ctrl+J", CT | ord("J"), (29, 36)), ("Ctrl+Alt+U", CT | AL | ord("U"), (29, 56, 22)), ("Win+/", M | ord("/"), (125, 53)), ("Pause", 0x01000008, (119,))):
     if tugma.band(q): print("     band, o'tkazildi:", nom, tugma.band(q)[:4]); continue
     tugma.yoz("_launch", q); time.sleep(.2); k.bos(*ks); d = tayyor(); k.bos(*ks); y = kut(lambda: not sok.exists()); ok(f"{nom}: ochdi va yopdi", None not in (d, y), f"{d} s / {y} s")

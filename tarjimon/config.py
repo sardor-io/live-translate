@@ -11,7 +11,7 @@ TILLAR = {"uz": "O'zbekcha", "en": "Inglizcha", "ru": "Ruscha", "tr": "Turkcha",
           "ky": "Qirg'izcha", "de": "Nemischa", "fr": "Fransuzcha", "es": "Ispancha",
           "it": "Italyancha", "ko": "Koreyscha"}
 IZOH = {
-    "til": "maqsad til", "ocr_tillar": "tesseract tillari",
+    "til": "maqsad til", "matn_til": "matn oynasidagi til; bo'sh: yuqoridagi", "ocr_tillar": "tesseract tillari",
     "ocr_masshtab": "mayda matn uchun kattalashtirish; HiDPI ekranda 1.0 tezroq",
     "timeout": "javobni kutish, soniya", "kutish": "ekran shuncha soniya tinch tursa tarjima qilinadi",
     "rejim": "aralash | almashtirish | quticha", "shrift": "bo'sh: tizim shrifti",
@@ -29,6 +29,7 @@ def _standart_xizmatlar():
 @dataclass
 class Config:
     til: str = "uz"
+    matn_til: str = ""
     ocr_tillar: str = "eng+rus"
     ocr_masshtab: float = 1.5
     timeout: float = 6.0

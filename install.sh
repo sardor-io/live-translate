@@ -25,11 +25,15 @@ Exec="$D/ekran-tarjima"
 Icon=preferences-desktop-locale
 Categories=Utility;
 StartupNotify=false
-Actions=asl;sozlama;
+Actions=asl;matn;sozlama;
 
 [Desktop Action asl]
 Name=Darhol tarjima qilish
 Exec="$D/ekran-tarjima" --asl
+
+[Desktop Action matn]
+Name=Matn tarjimasi
+Exec="$D/ekran-tarjima" --matn
 
 [Desktop Action sozlama]
 Name=Sozlamalar

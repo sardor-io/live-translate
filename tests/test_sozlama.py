@@ -54,7 +54,7 @@ class T(unittest.TestCase):
         from PyQt6.QtTest import QTest
         from tarjimon import tugma
         from tarjimon.tugma_oyna import yaroqli
-        MM = Qt.KeyboardModifier; ME, SH = MM.MetaModifier, MM.ShiftModifier; kde = {"_launch": 0, "asl": 0}; tarix = []
+        MM = Qt.KeyboardModifier; ME, SH = MM.MetaModifier, MM.ShiftModifier; kde = {"_launch": 0, "asl": 0, "matn": 0}; tarix = []
         def yoz(a, k): assert not k or k not in kde.values(); kde[a] = k; tarix.append(a)
         o = sozlama.Oyna(config.Config()); self.assertFalse(o.tugma["asl"].isEnabled())     # KDE xizmati yo'q: yiqilmaydi
         with mock.patch.multiple(tugma, oqi=kde.get, yoz=yoz, band=lambda k: ("x", "Peek at Desktop", "kwin", "KWin", "", "") if k == ME.value | ord("D") else None):
@@ -72,7 +72,7 @@ class T(unittest.TestCase):
             bos(a, Qt.Key.Key_Exclam, ME | SH, 10); self.assertEqual(a.k, 0); self.assertIn("Shift bilan", o.tugma_xabar["asl"].text())
             bos(a, Qt.Key.Key_1, ME, 10); self.assertEqual(a.k, ME.value | ord("1"))
             bos(m, Qt.Key.Key_Escape); self.assertEqual(m.k, (ME | SH).value | ord("T"))
-            self.assertEqual(kde, {"_launch": m.k, "asl": a.k}); self.assertFalse(o.saqla_t.isEnabled())       # Saqlash bosilmasdan yozildi
+            self.assertEqual(kde, {"_launch": m.k, "asl": a.k, "matn": 0}); self.assertFalse(o.saqla_t.isEnabled())       # Saqlash bosilmasdan yozildi
             tab = o.findChild(sozlama.QTabWidget); pastki = lambda: [b.text() for b in o.findChildren(sozlama.QPushButton) if b.isVisible() and b.text() in ("Yopish", "Saqlash")]
             for i, kerak in ((1, []), (2, ["Saqlash", "Yopish"]), (0, ["Saqlash", "Yopish"]), (1, [])): tab.setCurrentIndex(i); self.assertEqual(sorted(pastki()), kerak)
             if r := os.environ.get("TUGMA_RASM"): bos(m, Qt.Key.Key_D, ME); app.processEvents(); o.grab().save(r)

@@ -13,6 +13,7 @@ class Tarjimon:
         self.cfg, self.ogohlantir = cfg, ogohlantir
         self.kesh = OrderedDict()
         self.dam = {}               # xizmat nomi -> qachongacha chaqirilmaydi
+        self.qoldi = []             # oxirgi chaqiruvda tarjima bo'lmagan matnlar
         self.xato = ""              # oxirgi muvaffaqiyatsizlik sababi (panel uchun)
         self.zanjir = []
         for x in cfg.xizmatlar:
@@ -83,5 +84,6 @@ class Tarjimon:
             while len(self.kesh) > KESH_CHEGARA:
                 self.kesh.popitem(last=False)
             break
+        self.qoldi = [t for t in dict.fromkeys(matnlar) if t not in natija]
         return [None if (j := natija.get(t)) is None or filtr.bir_xil(t, j) else j
                 for t in matnlar]

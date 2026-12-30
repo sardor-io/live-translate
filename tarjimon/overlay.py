@@ -52,6 +52,7 @@ Window {
     property bool royxat: false      // tillar ro'yxati ochiqmi
     signal almash()
     signal tilTanla(string kod)
+    signal matn()
     signal sozlama()
     signal chiq()
     flags: Qt.FramelessWindowHint
@@ -208,6 +209,8 @@ Window {
                     width: Math.min(implicitWidth, 380); elide: Text.ElideRight
                 }
             }
+            Doira { objectName: "matn"; nom: "Matn tarjimasi"; onBosildi: { w.royxat = false; w.matn() }
+                    yol: "M5 4v3h5.5v12h3V7H19V4z" }
             Doira { nom: "Sozlamalar"; onBosildi: w.sozlama()
                     yol: "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" }
             Doira { objectName: "yopish"; nom: "Yopish"; onBosildi: w.chiq()

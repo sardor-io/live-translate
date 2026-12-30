@@ -21,6 +21,9 @@ o'qilmaydi va yuborilmaydi. X dasturni o'chiradi.
 Asosiy tugma yonidagi **til tugmasi** tarjima tilini almashtiradi (11 ta til). Tanlov saqlanadi,
 tarjima yoqiq bo'lsa ekran darhol yangi tilda chiqadi. Ekrandan inglizcha va ruscha matn o'qiladi.
 
+**Matn tarjimasi:** paneldagi "T" belgisi yoki `./ekran-tarjima --matn`. Matnni yozib yoki joylab, Ctrl+Enter.
+Matn faqat shunda yuboriladi.
+
 Terminaldan: `./ekran-tarjima` va `./ekran-tarjima --asl`.
 
 ## Sozlamalar
@@ -29,7 +32,8 @@ dastur yangi sozlamaga o'zi o'tadi.
 
 Tarjima xizmatlari ro'yxatda yuqoridan pastga ishlatiladi: birinchisi ishlamasa keyingisi.
 Boshida bepul Google va MyMemory (`deep-translator`) yoqilgan. "API qo'shish" orqali Azure,
-Google Cloud, Yandex yoki Claude kalitini kiritish mumkin.
+DeepL, Google Cloud, Yandex yoki Claude kalitini kiritish mumkin.
+MyMemory'da ixtiyoriy email kiritilsa, kunlik limit 5 000 emas, 50 000 belgi bo'ladi (email xizmatga yuboriladi).
 
 Fayl: `~/.config/ekran-tarjima/config.toml` (ruxsati 600, kalitlar shu yerda).
 Yangi xizmat turi qo'shish: `tarjimon/translate/royxat.py` ga bitta yozuv va bitta sinf.
@@ -43,4 +47,4 @@ Parol, bank kabi oynalar ochiqligida o'chirib qo'ying.
 - Batafsil log: `TARJIMON_DEBUG=1 ./ekran-tarjima`
 
 ## Sinovlar
-`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py`, `tests/test_sozlama.py`, `tests/test_panel.py`, `tests/test_joylash.py`, `tests/test_belgi.py`, `tests/test_lugat.py`, `tests/test_ocr.py` va `tests/e2e/run.sh`, `tests/e2e/run.sh tugma.py` (virtual ekranda, tarmoqsiz).
+`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py`, `tests/test_sozlama.py`, `tests/test_panel.py`, `tests/test_joylash.py`, `tests/test_belgi.py`, `tests/test_lugat.py`, `tests/test_ocr.py`, `tests/test_matn.py`, `tests/test_deepl.py` va `tests/e2e/run.sh`, `tests/e2e/run.sh tugma.py` (virtual ekranda, tarmoqsiz).

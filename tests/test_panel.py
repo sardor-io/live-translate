@@ -9,13 +9,13 @@ from PyQt6.QtWidgets import QApplication
 from tarjimon.config import TILLAR, Config
 from tarjimon.overlay import Overlay
 app = QApplication([]); o = Overlay(Config()); p = o.panel; n = []
-p.almash.connect(lambda: n.append("almash")); p.sozlama.connect(lambda: n.append("sozlama")); p.chiq.connect(lambda: n.append("chiq"))
+p.almash.connect(lambda: n.append("almash")); p.sozlama.connect(lambda: n.append("sozlama")); p.matn.connect(lambda: n.append("matn")); p.chiq.connect(lambda: n.append("chiq"))
 class T(unittest.TestCase):
     def bos(self, x, y): QTest.mouseClick(p, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(int(x), int(y)))
     def test_tugmalar(self):
         QTest.qWait(100); w = p.width()
-        self.bos(60, 30); self.bos(w - 82, 30); self.bos(w - 30, 30)
-        self.assertEqual(n, ["almash", "sozlama", "chiq"])
+        self.bos(60, 30); self.bos(w - 134, 30); self.bos(w - 82, 30); self.bos(w - 30, 30)
+        self.assertEqual(n, ["almash", "matn", "sozlama", "chiq"])
     def test_holat(self):
         a = p.width(); o.faol(True); o.holat("Tarjima qilinmoqda... 3/12", "ish"); QTest.qWait(100)
         self.assertGreater(p.width(), a); self.assertFalse(o.oyna.property("xira"))

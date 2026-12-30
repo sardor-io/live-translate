@@ -14,9 +14,10 @@ from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from . import config, ocr, sozlama
+from . import config, ocr
 from .capture import Suratchi
 from .overlay import Overlay
+from .qulf import ochiqmi
 from .scroll import Tinglovchi
 from .translate import Tarjimon
 
@@ -120,10 +121,10 @@ class Boshqaruv(QObject):
         self.uygon = threading.Event()
         self.xabarlar = {}
         self.tray = None
-        self.soz_oyna = None        # ochiq sozlamalar oynasi (jarayon)
-        self.davom = False          # u yopilgach tarjima davom etsinmi
-        self.soz_soat = QTimer(self, interval=150)
-        self.soz_soat.timeout.connect(self._sozlama_kut)
+        self.oynalar = {}           # ochiq yordamchi oynalar: nomi -> jarayon
+        self.davom = False          # ular yopilgach tarjima davom etsinmi
+        self.oyna_soat = QTimer(self, interval=150)
+        self.oyna_soat.timeout.connect(self._oyna_kut)
         self.natija.connect(self._korsat)
         self.yashirish.connect(self.overlay.yashir)
         self.xabar.connect(self._xabar)
@@ -132,7 +133,8 @@ class Boshqaruv(QObject):
         panel = self.overlay.panel
         panel.almash.connect(self.almash)
         panel.tilTanla.connect(self.til)
-        panel.sozlama.connect(self._sozlama)
+        panel.matn.connect(lambda: self._oyna("matn"))
+        panel.sozlama.connect(lambda: self._oyna("sozlama"))
         panel.chiq.connect(QApplication.quit)
         self.overlay.ekranga(self.suratchi.ekran)
         self.overlay.faol(False)
@@ -395,35 +397,40 @@ class Boshqaruv(QObject):
         if self.faol or not matn:       # to'xtatilgandan keyin kelgan eski xabarlar kerak emas
             self.overlay.holat(matn, tur)
 
-    def _sozlama(self):
-        if self.soz_oyna:
+    def _oyna(self, nom):
+        """Yordamchi oyna ("sozlama" yoki "matn"). U ochiq turganda panel va tarjima yashirin."""
+        if nom in self.oynalar:
             return
-        self.davom = self.faol
-        if self.faol:
-            self.almash()       # o'z oynamizni tarjima qilib qo'ymaylik
-        self.overlay.chetga(True)
-        self.soz_oyna = subprocess.Popen([sys.executable, sys.argv[0], "--sozlama", "--ichki"])
-        self.soz_soat.start()
+        if not self.oynalar:
+            self.davom = self.faol
+            if self.faol:
+                self.almash()       # o'z oynamizni tarjima qilib qo'ymaylik
+            self.overlay.chetga(True)
+        self.oynalar[nom] = subprocess.Popen([sys.executable, sys.argv[0], f"--{nom}", "--ichki"])
+        self.oyna_soat.start()
 
-    def _sozlama_kut(self):
-        if self.soz_oyna.poll() is not None and not sozlama.ochiqmi():
+    def _oyna_kut(self):
+        for nom, p in list(self.oynalar.items()):
+            if p.poll() is not None and not ochiqmi(nom):
+                del self.oynalar[nom]
+        if not self.oynalar:
             self._qayt(self.davom)
 
     def _qayt(self, davom):
-        """Panelni qaytarish; sozlamalardan oldin tarjima yoqiq bo'lsa, u ham davom etadi."""
-        self.soz_soat.stop()
-        self.soz_oyna = None
+        """Panelni qaytarish; oyna ochilishidan oldin tarjima yoqiq bo'lsa, u ham davom etadi."""
+        self.oyna_soat.stop()
+        self.oynalar.clear()
         self.overlay.chetga(False)
         if davom:
             self.almash()
 
     def _buyruq(self, b):
-        if self.soz_oyna and b in ("asl", "chiq"):
+        if self.oynalar and b in ("asl", "chiq"):
             # panel yashirin: tezkor tugma avval uni qaytaradi, bilintirmay o'chirib qo'ymaydi
             self._qayt(b == "asl")
             return
-        if b == "sozlama":
-            self._sozlama()
+        if b in ("sozlama", "matn"):
+            self._oyna(b)
         if b == "asl":
             self.almash()
         elif b == "yangila":
@@ -489,10 +496,12 @@ class Boshqaruv(QObject):
         self.tarjima_amal = QAction("Tarjima qilish", self.menyu)
         self.tarjima_amal.triggered.connect(self.almash)
         soz = QAction("Sozlamalar...", self.menyu)
-        soz.triggered.connect(self._sozlama)
+        soz.triggered.connect(lambda: self._oyna("sozlama"))
+        matn = QAction("Matn tarjimasi", self.menyu)
+        matn.triggered.connect(lambda: self._oyna("matn"))
         chiq = QAction("O'chirish", self.menyu)
         chiq.triggered.connect(QApplication.quit)
-        self.menyu.addActions([self.tarjima_amal, soz, chiq])
+        self.menyu.addActions([self.tarjima_amal, matn, soz, chiq])
         self.tray.setContextMenu(self.menyu)
         self.tray.show()
 

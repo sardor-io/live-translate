@@ -19,6 +19,10 @@ class Tur:
         modul, sinf = self.sinf.split(":")
         return getattr(import_module(f".{modul}", __package__), sinf)(cfg, {**self.standart, **soz})
 
+    @property
+    def kalitli(self):
+        return any(m[3] for m in self.maydonlar)
+
     def toliq(self, soz):
         return all(soz.get(m[0]) for m in self.maydonlar if m[3])
 
@@ -28,9 +32,12 @@ TURLAR = {t.id: t for t in (
     Tur("google", "Google Translate", "Bepul, kalitsiz. Ko'p ishlatilsa vaqtincha cheklaydi",
         "google:Google", "#4285f4"),
     Tur("mymemory", "MyMemory", "Bepul, kalitsiz. Kunlik limiti kichik",
-        "mymemory:MyMemory", "#e8710a"),
+        "mymemory:MyMemory", "#e8710a",
+        (("email", "Email (ixtiyoriy): limit 10 baravar oshadi, MyMemory'ga yuboriladi", False, False),)),
     Tur("azure", "Azure Translator", "Tez. Oyiga 2 mln belgi bepul", "azure:Azure", "#0078d4",
         (KALIT, ("region", "Region, masalan westeurope", False, False)), "https://portal.azure.com"),
+    Tur("deepl", "DeepL", "Sifatli. Bepul tarifi bor", "deepl:DeepL", "#0f2b46", (KALIT,),
+        "https://www.deepl.com/your-account/keys"),
     Tur("google_cloud", "Google Cloud", "Rasmiy Google. Oyiga 500 ming belgi bepul",
         "google_cloud:GoogleCloud", "#34a853", (KALIT,), "https://console.cloud.google.com/apis/credentials"),
     Tur("yandex", "Yandex Translate", "Pullik", "yandex:Yandex", "#fc3f1d",
