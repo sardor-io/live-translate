@@ -1,52 +1,85 @@
-# Ekran tarjimoni (Kubuntu, Plasma Wayland)
+# Live Translate: ekran tarjimoni
 
-Ekrandagi chet tilidagi matnni o'z joyida o'zbekchaga (yoki tanlangan boshqa tilga) almashtiradi.
+Ekrandagi chet tilidagi matnni **o'z joyida** o'zbekchaga (yoki tanlangan boshqa tilga) almashtiradi:
+telefondagi "ekranni tarjima qilish" kabi, lekin Kubuntu (KDE Plasma, Wayland) uchun.
+
+*Translates on-screen text in place on KDE Plasma Wayland. The interface is in Uzbek.*
+
+![Yuqorida asl matn, pastda tarjimasi](docs/oldin-keyin.png)
+
+*Sinov sahifasi: yuqorida asli, pastda tarjimasi (matnlar sinov uchun tayyorlangan).*
+
+## Imkoniyatlar
+- **Joyida tarjima:** matn o'rni, o'lchami va rangi iloji boricha saqlanadi, sichqoncha bosishlari ostidagi oynaga o'tadi.
+- **O'zi yangilanadi:** sahifa aylantirilsa yoki ekran o'zgarsa, qayta tarjima qiladi.
+- **11 til:** o'zbek, ingliz, rus, turk, qozoq, qirg'iz, nemis, fransuz, ispan, italyan, koreys. Ekrandan inglizcha va ruscha matn o'qiladi.
+- **Matn oynasi:** yozilgan yoki joylangan matnni tarjima qiladi, o'zbekcha yozilsa yo'nalish o'zi almashadi.
+- **Tezkor tugmalar:** istalgan tugmalarni sozlamalardan o'zingiz tanlaysiz.
+- **Kalitsiz ishlaydi:** boshida bepul Google va MyMemory. Xohlasangiz Azure, DeepL, Google Cloud, Yandex yoki Claude API qo'shiladi.
+
+| Panel | Matn oynasi |
+|---|---|
+| ![Panel va til ro'yxati](docs/panel.png) | ![Matn oynasi](docs/matn.png) |
+
+## Talablar
+- Kubuntu yoki `apt` ishlatadigan boshqa tizim, KDE Plasma 6, Wayland (Plasma 6.6 da sinalgan)
+- Python 3.11 yoki yangiroq
+- Internet: tarjima tashqi xizmatlarda bajariladi
 
 ## O'rnatish
-`./install.sh`. U `.venv`, menyu yozuvi va KWin'dan ekran surati olish ruxsatini yaratadi.
-Ruxsat faqat shu papkadagi `.venv` Python'iga tegishli, lekin u bilan ishga tushgan har qanday
-skript ekranni suratga ola oladi. Bekor qilish: `~/.local/share/applications/ekran-tarjima-ruxsat.desktop`
-faylini o'chirish (dastur sekinroq Spectacle'ga o'tadi).
+```bash
+git clone https://github.com/sardor-io/live-translate.git
+cd live-translate
+./install.sh
+```
+Skript yetishmagan paketlarni ko'rsatadi va `sudo` dan oldin so'raydi. U `.venv`, menyu yozuvi va
+KWin'dan ekran surati olish ruxsatini yaratadi.
+
+Aylantirishni darhol sezish uchun `input` guruhi kerak: `sudo usermod -aG input $USER`, keyin qayta yuklash.
+Bu guruhdagi dasturlar klaviatura hodisalarini ham o'qiy oladi. Dastur bosilgan tugmalarni saqlamaydi.
 
 ## Ishlatish
-Sozlamalar → **Tezkor tugmalar**: maydonni bosib, istalgan tugmalarni birga bosasiz (o'zi saqlanadi).
-- "Ochish va yopish": panelni ochadi, yana bosilsa dasturni yopadi;
-- "Darhol tarjima qilish": dasturni ochib, ekranni birdan tarjima qiladi; yana bosilsa asl matn.
+1. Menyudan **Ekran tarjimoni** ni oching (yoki `./ekran-tarjima`). Ekran xiralashib, pastda panel chiqadi.
+2. **Tarjima qilish** ni bosing. Shungacha hech narsa o'qilmaydi va yuborilmaydi.
+3. **Asl matn** tarjimani yashiradi, ✕ dasturni yopadi.
 
-Tugmalar KDE'da saqlanadi va Tizim sozlamalari → Tezkor tugmalar'da ham ko'rinadi.
+Paneldagi qolgan tugmalar: tarjima tili, **T** (matn oynasi) va sozlamalar.
 
-Yoqilganda ekran xiralashib, pastda panel chiqadi. **Tarjima qilish** bosilmaguncha hech narsa
-o'qilmaydi va yuborilmaydi. X dasturni o'chiradi.
+| Buyruq | Vazifasi |
+|---|---|
+| `./ekran-tarjima` | ochish, yana chaqirilsa yopish |
+| `./ekran-tarjima --asl` | ochib, darhol tarjima qilish; yana chaqirilsa asl matn |
+| `./ekran-tarjima --matn` | matn oynasi (tarjima: Ctrl+Enter) |
+| `./ekran-tarjima --sozlama` | sozlamalar |
 
-Asosiy tugma yonidagi **til tugmasi** tarjima tilini almashtiradi (11 ta til). Tanlov saqlanadi,
-tarjima yoqiq bo'lsa ekran darhol yangi tilda chiqadi. Ekrandan inglizcha va ruscha matn o'qiladi.
+**Tezkor tugmalar:** Sozlamalar → Tezkor tugmalar. Maydonni bosib, tugmalarni birga bosing, o'zi saqlanadi.
+Ular KDE Tizim sozlamalarida ham ko'rinadi.
 
-**Matn tarjimasi:** paneldagi "T" belgisi yoki `./ekran-tarjima --matn`. Matnni yozib yoki joylab, Ctrl+Enter.
-O'zbekcha yozilsa, yo'nalish o'zi almashadi. Inglizcha, ruscha va o'zbekchadan boshqa matnda tilini qo'lda tanlang.
-Matn faqat shunda yuboriladi.
+## Tarjima xizmatlari
+Ro'yxatda yuqoridan pastga ishlatiladi: birinchisi ishlamasa, keyingisi. **API qo'shish** tugmasi orqali kalit kiritiladi.
+MyMemory'ga ixtiyoriy email kiritilsa, kunlik limit 5 000 emas, 50 000 belgi bo'ladi (email xizmatga yuboriladi).
 
-Terminaldan: `./ekran-tarjima` va `./ekran-tarjima --asl`.
+Sozlamalar fayli: `~/.config/ekran-tarjima/config.toml` (ruxsati 600, kalitlar shu yerda).
 
-## Sozlamalar
-`./ekran-tarjima --sozlama` yoki tray belgisi → Sozlamalar. "Saqlash" bosilganda ishlab turgan
-dastur yangi sozlamaga o'zi o'tadi.
-
-Tarjima xizmatlari ro'yxatda yuqoridan pastga ishlatiladi: birinchisi ishlamasa keyingisi.
-Boshida bepul Google va MyMemory (`deep-translator`) yoqilgan. "API qo'shish" orqali Azure,
-DeepL, Google Cloud, Yandex yoki Claude kalitini kiritish mumkin.
-MyMemory'da ixtiyoriy email kiritilsa, kunlik limit 5 000 emas, 50 000 belgi bo'ladi (email xizmatga yuboriladi).
-
-Fayl: `~/.config/ekran-tarjima/config.toml` (ruxsati 600, kalitlar shu yerda).
-Yangi xizmat turi qo'shish: `tarjimon/translate/royxat.py` ga bitta yozuv va bitta sinf.
-
-**Maxfiylik:** ekrandan o'qilgan matn tanlangan xizmatga (boshida Google va MyMemory) yuboriladi.
-Parol, bank kabi oynalar ochiqligida o'chirib qo'ying.
+## Maxfiylik
+- Ekrandan o'qilgan matn yoqilgan tarjima xizmatiga (boshida Google va MyMemory) **yuboriladi**.
+  Parol, bank kabi oynalar ochiqligida dasturni yopib qo'ying.
+- Matnni rasmdan o'qish (Tesseract) kompyuterning o'zida bajariladi, ekran surati hech qayerga yuborilmaydi.
+- Surat olish ruxsati shu papkadagi `.venv` Python'iga beriladi: u bilan ishga tushgan har qanday skript ekranni
+  suratga ola oladi. Bekor qilish: `~/.local/share/applications/ekran-tarjima-ruxsat.desktop` faylini o'chirish
+  (dastur sekinroq Spectacle'ga o'tadi).
 
 ## Muammolar
-- "429": bepul Google vaqtincha cheklagan. Dastur o'zi MyMemory'ga o'tadi. Doimiy yechim: API qo'shish.
-- "libinput ishlamadi": `sudo usermod -aG input $USER`, keyin qayta yuklash.
-- Kutilmagan xatoda bildirishnoma chiqadi, joyi `~/.local/state/ekran-tarjima/xato.log` ga yoziladi (kalit va matnlarsiz).
-- Batafsil log: `TARJIMON_DEBUG=1 ./ekran-tarjima`
+- **"429":** bepul Google vaqtincha cheklagan. Dastur o'zi MyMemory'ga o'tadi. Doimiy yechim: API qo'shish.
+- **Bitta so'z noto'g'ri tarjima bo'ldi:** MyMemory yakka so'zlarda kuchsiz, API qo'shilsa sifat oshadi.
+- **"libinput ishlamadi":** `input` guruhiga qo'shiling (yuqorida).
+- **Kutilmagan xato:** bildirishnoma chiqadi, joyi `~/.local/state/ekran-tarjima/xato.log` ga yoziladi (kalit va matnlarsiz).
+- **Batafsil log:** `TARJIMON_DEBUG=1 ./ekran-tarjima`
 
-## Sinovlar
-`tests/test_filtr.py`, `tests/test_claude.py`, `tests/test_azure.py`, `tests/test_sozlama.py`, `tests/test_panel.py`, `tests/test_joylash.py`, `tests/test_belgi.py`, `tests/test_lugat.py`, `tests/test_ocr.py`, `tests/test_matn.py`, `tests/test_deepl.py`, `tests/test_xatolar.py` va `tests/e2e/run.sh`, `tests/e2e/run.sh tugma.py` (virtual ekranda, tarmoqsiz).
+## Ishlab chiquvchilar uchun
+```bash
+for t in tests/test_*.py; do .venv/bin/python "$t"; done   # birlik sinovlari
+tests/e2e/run.sh                                           # virtual ekranda, tarmoqsiz
+tests/e2e/run.sh tugma.py                                  # tezkor tugmalar
+```
+Yangi tarjima xizmati: `tarjimon/translate/royxat.py` ga bitta yozuv va bitta sinf.
