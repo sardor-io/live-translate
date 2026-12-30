@@ -7,7 +7,7 @@ from difflib import SequenceMatcher
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QKeySequence, QPainter, QPalette, QShortcut
 from PyQt6.QtWidgets import (QApplication, QComboBox, QFrame, QHBoxLayout, QLabel, QPlainTextEdit,
-                             QProgressBar, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
+                             QProgressBar, QToolButton, QVBoxLayout, QWidget)
 
 from . import config, filtr
 from .ikonka import ikon, surat
@@ -85,6 +85,11 @@ class Til(QComboBox):
         p.drawPixmap(QPointF(x + en + 4, (self.height() - 16) / 2), surat("pastga", px=16))
 
 
+class Holat(QLabel):
+    def hasHeightForWidth(self):
+        return False        # aks holda uzun xabar kartochkalar balandligini siljitadi
+
+
 class Oyna(QWidget):
     tayyor = pyqtSignal(int, tuple)         # so'rov raqami, avto() natijasi
 
@@ -146,8 +151,9 @@ class Oyna(QWidget):
         self.joyla = self._tugma("joylash", "Nusxalangan matnni qo'yib, tarjima qilish", self._joyla)
         self.tozala = self._tugma("yopish", "Tozalash", self._tozala)
         self.nusxa = self._tugma("nusxa", "Tarjimani nusxalash", self._nusxa)
-        self.holat = QLabel("", objectName="holat", textFormat=Qt.TextFormat.PlainText, wordWrap=True)
+        self.holat = Holat("", objectName="holat", textFormat=Qt.TextFormat.PlainText, wordWrap=True)
         self.holat.setIndent(4)
+        self.holat.setFixedHeight(34)       # doim ikki qatorlik joy
         ust = QHBoxLayout()
         ust.setSpacing(4)
         ust.addWidget(self.manba, 1)
@@ -172,7 +178,6 @@ class Oyna(QWidget):
     def _karta(self, nom, matn, *ost):
         """Matn va uning tagidagi tugmalar bitta kartochkada. None: bo'sh joy."""
         k, qator = QFrame(objectName=nom), QHBoxLayout()
-        k.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Ignored)   # xabar uzaysa ham siljimasin
         qator.setSpacing(2)
         for w in ost:
             if w is None:
@@ -216,6 +221,7 @@ class Oyna(QWidget):
 
     def _xabar(self, matn, xato=False):
         self.holat.setText(matn)
+        self.holat.setToolTip(matn)
         self.holat.setProperty("xato", xato)
         self.holat.style().polish(self.holat)
 

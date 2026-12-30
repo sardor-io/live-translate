@@ -74,6 +74,14 @@ class T(unittest.TestCase):
         y, o = self.yol("Guten Morgen", manba="de", javob=lambda c, x: "Xayrli tong"); self.assertEqual(y, [("de", "uz")])
         o.almash.click(); self.assertEqual((o.manba.currentData(), o.til.currentData(), o.kirish.toPlainText()), ("uz", "de", "Xayrli tong"))
         if r := os.environ.get("MATN_RASM"): o.grab().save(r + "3.png")
+    def test_joylashuv(self):
+        """Xabar uzunligi kartochkalarni siljitmaydi, tugmalar kesilmaydi."""
+        o = matn.Oyna(config.Config()); o.show(); o.kirish.setPlainText("Good morning"); o.chiqish.setPlainText("Xayrli tong")
+        for en, boy in ((420, 360), (340, 280)):
+            o.resize(en, boy); h = []
+            for x in ("", "✓ 0.9 s", "⚠ Matn o'zgarmadi. Imlosini tekshiring yoki tilini tanlang", "⚠ Bir qismi tarjima bo'lmadi. " + "MyMemory: kunlik bepul limit tugagan. " * 3):
+                o._xabar(x, True); QTest.qWait(30); h.append((o.width(), o.kirish.height(), o.chiqish.height(), o.bosish.height()))
+            self.assertEqual(len(set(h)), 1, h); self.assertEqual(h[0][0], en); self.assertGreater(min(h[0][1:3]), 25); self.assertGreaterEqual(h[0][3], o.bosish.sizeHint().height())
     def test_imlo(self):
         L = {("", "uz", "helo"): "helo", ("uz", "en", "helo"): "hello", ("en", "uz", "hello"): "Salom", ("", "en", "helo"): "helo", ("en", "uz", "helo"): "helo",
              ("", "uz", "kompyuter"): "kompyuter", ("uz", "en", "kompyuter"): "computer", ("en", "uz", "computer"): "kompyuter"}
