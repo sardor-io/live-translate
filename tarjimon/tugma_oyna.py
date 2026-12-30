@@ -23,14 +23,20 @@ def kod(e):
 
 
 def yaroqli(k):
-    """Bo'sh satr yoki nega bo'lmasligi. Oddiy yozishga va nusxalashga xalaqit bermasin."""
+    """Bo'sh satr yoki nega bo'lmasligi. Ikki tugma yetarli, faqat oddiy yozish buzilmasin."""
     mod, t = k & NIQOB, k & ~NIQOB
     if mod & M.ShiftModifier.value and 0x20 < t < 0x7F and not chr(t).isalpha():
         return "Shift bilan raqam yoki belgi ishlamaydi. Harf yoki F1-F12 tanlang"   # KWin "1"ni "!" ko'radi
     maxsus = t in YOLGIZ or Qt.Key.Key_F1 <= t <= Qt.Key.Key_F35 or 0x01000061 <= t < 0x01001100
-    if maxsus or mod & M.MetaModifier.value or bin(mod).count("1") >= 2:
+    if maxsus or mod & ~M.ShiftModifier.value:
         return ""
-    return "Bu tugma yozishga yoki nusxalashga xalaqit beradi. Win yoki Ctrl+Alt bilan birga bosing"
+    return "Bu tugma yozishga xalaqit beradi. Win, Ctrl yoki Alt bilan birga bosing"
+
+
+def ogoh(k):
+    """Ruxsat beriladi, lekin boshqa dasturlardagi vazifasini to'sadi (Ctrl+C kabi)."""
+    mod, t = k & NIQOB, k & ~NIQOB
+    return mod in (M.ControlModifier.value, M.AltModifier.value) and t < 0x01000000
 
 
 def bolaklar(k):

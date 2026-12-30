@@ -63,8 +63,10 @@ class T(unittest.TestCase):
                 QTest.mouseClick(w, Qt.MouseButton.LeftButton); self.assertTrue(w.yozish)
                 app.sendEvent(w, QKeyEvent(QEvent.Type.KeyPress, k, mod, scan, 0, 0)); self.assertFalse(w.yozish)
             bos(m, Qt.Key.Key_D, ME); self.assertEqual(m.k, 0); self.assertIn("KWin", o.tugma_xabar["_launch"].text())
-            for k, mod in ((Qt.Key.Key_T, MM.NoModifier), (Qt.Key.Key_T, SH), (Qt.Key.Key_C, MM.ControlModifier), (Qt.Key.Key_Space, MM.NoModifier), (Qt.Key.Key_Tab, MM.AltModifier), (Qt.Key.Key_Left, MM.NoModifier), (Qt.Key.Key_Return, MM.NoModifier)):
+            for k, mod in ((Qt.Key.Key_T, MM.NoModifier), (Qt.Key.Key_T, SH), (Qt.Key.Key_Space, MM.NoModifier), (Qt.Key.Key_Left, MM.NoModifier), (Qt.Key.Key_Return, MM.NoModifier)):
                 bos(m, k, mod); self.assertEqual(m.k, 0, k); self.assertIn("xalaqit", o.tugma_xabar["_launch"].text())
+            for k, mod, s in ((Qt.Key.Key_Y, ME, "bo'sh"), (Qt.Key.Key_T, MM.AltModifier, "boshqa dasturlarda"), (Qt.Key.Key_C, MM.ControlModifier, "boshqa dasturlarda"), (Qt.Key.Key_F9, MM.ControlModifier, "bo'sh")):
+                bos(m, k, mod); self.assertEqual(m.k, mod.value | int(k)); self.assertIn(s, o.tugma_xabar["_launch"].text())
             bos(m, 0x415, ME | SH, 28); self.assertEqual(m.k, (ME | SH).value | ord("T"))      # ruscha yozuvda "Е"
             bos(a, Qt.Key.Key_T, ME | SH); self.assertEqual(a.k, 0); self.assertIn("tanlangan", o.tugma_xabar["asl"].text())
             bos(a, Qt.Key.Key_Exclam, ME | SH, 10); self.assertEqual(a.k, 0); self.assertIn("Shift bilan", o.tugma_xabar["asl"].text())

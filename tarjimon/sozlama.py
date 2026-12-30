@@ -13,10 +13,10 @@ from PyQt6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QDoubleSp
 
 from . import config, tugma
 from .translate.royxat import TURLAR
-from .tugma_oyna import TugmaMaydon, bolaklar
+from .tugma_oyna import TugmaMaydon, bolaklar, ogoh
 
 NAMUNA = "Save your changes before closing the window."
-YASHIL, QIZIL = "#2e9e5b", "#d64545"
+YASHIL, QIZIL, SARIQ = "#2e9e5b", "#d64545", "#b7791f"
 
 
 class Kalit(QAbstractButton):
@@ -336,7 +336,11 @@ class Oyna(QWidget):
                 self._tugma_xabar(amal, f"{nom} band: {b[3]}, \"{b[1]}\". Boshqasini tanlang", QIZIL)
                 return
         self.tugma[amal].qoy(k)
-        self._tugma_xabar(amal, f"{nom} bo'sh. Ishlashi uchun Saqlash ni bosing" if k else "", YASHIL)
+        if k and ogoh(k):
+            self._tugma_xabar(amal, f"Bo'ladi, Saqlash ni bosing. Lekin {nom} boshqa dasturlarda "
+                                    "o'z vazifasini bajarmay qoladi", SARIQ)
+        else:
+            self._tugma_xabar(amal, f"{nom} bo'sh. Ishlashi uchun Saqlash ni bosing" if k else "", YASHIL)
         self.ozgardi()
 
     def _tugma_saqla(self):
