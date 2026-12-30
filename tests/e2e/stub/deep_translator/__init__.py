@@ -16,7 +16,7 @@ class GoogleTranslator:
         with open(os.environ["FAKE_LOG"], "a") as f: f.write("REQUEST\n" + "".join(f"  {x}\n" for x in q))
         return "\n".join(next((v for k, v in J.items() if x.startswith(k)), "tarjima: " + x) for x in q)
 class MyMemoryTranslator(GoogleTranslator):
-    def translate(self, t):
+    def translate(self, t, return_all=False):
         if os.environ.get("FAKE_GOOGLE_FAIL") == "1": raise TooManyRequests()
         if self.til != "uz":
             with open(os.environ["FAKE_LOG"], "a") as f: f.write(f"MM {self.til}\n")

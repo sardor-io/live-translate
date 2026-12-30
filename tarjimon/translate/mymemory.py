@@ -34,6 +34,38 @@ def _bolak(t, chegara=CHEGARA):
     return out + ([joriy] if joriy else [])
 
 
+def _soz(t):
+    """Taqqoslash uchun: tinish belgisi va bosh harfsiz."""
+    return re.sub(r"[\W_]+", " ", t).strip().casefold()
+
+
+def _tinish(t):
+    t = t.strip(" \"'“”«»")
+    return t[-1] if t and t[-1] in ".,:;!?" else ""
+
+
+def _tanla(matn, javob):
+    """Xotiradagi variantlardan ishonchlisi. Birinchi o'rinda ko'pincha tasodifiy hujjatdan olingani
+    turadi: thanks -> "Xonimlar va Janoblar:", friend -> "Fransuzcha", hello -> "hello"."""
+    if isinstance(javob, str) or not javob:
+        return javob or ""
+    asl, eng = _soz(matn), None
+    for m in javob[1:]:
+        s, t = html.unescape(m.get("segment") or ""), html.unescape(m.get("translation") or "").strip()
+        if not t or _soz(s) != asl or _soz(t) == asl:
+            continue
+        ball = (2 * (_tinish(s) == _tinish(t)) + 2 * str(m.get("created-by", "")).startswith("MT")
+                + (str(m.get("quality") or "0") != "0") + 0.5 * (s.strip() == matn))
+        if eng is None or ball > eng[0]:
+            eng = (ball, s, t)
+    if eng is None:
+        return javob[0] or ""
+    _, s, t = eng
+    if _tinish(t) and _tinish(t) == _tinish(s) != _tinish(matn):
+        t = t[:-1] + _tinish(matn)      # "Thanks!" -> "Rahmat!": so'ralgan matnda undov yo'q edi
+    return t[:1].upper() + t[1:] if matn[:1].isupper() else t
+
+
 class MyMemory:
     nom = "MyMemory"
     birma_bir = True
@@ -48,7 +80,7 @@ class MyMemory:
     def _sorov(self, matn, manba):
         tr = MyMemoryTranslator(source=KODLAR[manba], target=KODLAR.get(self.til, self.til),
                                 email=self.email)
-        j = html.unescape(tr.translate(matn) or "")
+        j = html.unescape(_tanla(matn, tr.translate(matn, return_all=True)))
         if "MYMEMORY WARNING" in j.upper():     # limit xabari tarjima o'rnida keladi
             raise TooManyRequests()
         if "INVALID EMAIL" in j.upper():

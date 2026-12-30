@@ -2,6 +2,7 @@
 import sys
 import threading
 import time
+from difflib import SequenceMatcher
 
 from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QKeySequence, QShortcut
@@ -26,8 +27,41 @@ def tarjima_qil(tarjimon, matn, bekor=None):
             len(tarjimon.qoldi))
 
 
+def avto(tarjimon, matn, til, boshqa, bekor=None):
+    """Matn tili noma'lum: yo'nalishni aniqlab tarjima qiladi. tarjimon(manba, til) -> Tarjimon.
+
+    Qaytaradi: (tarjima, xato, aniqlangan manba, tarjima tili, tuzatilgan imlo)."""
+    def tarj(manba, tilga, m=matn):
+        t = tarjimon(manba, tilga)
+        j, qoldi = tarjima_qil(t, m, bekor)
+        return j, (t.xato or "tarjima bo'lmadi") if qoldi else ""
+
+    bir = filtr.bir_xil
+    chet = boshqa if til == "uz" else til
+    if til == "uz" and filtr.ozbekcha(matn):
+        return *tarj("uz", chet), "uz", chet, ""
+    j, xato = tarj("", til)
+    if xato or not bir(matn, j):
+        return j, xato, "", til, ""
+    # o'zgarmadi: matn shu tilda yozilgan, o'zbekcha yoki imlosi xato
+    if til != "uz":
+        k, xato = tarj(til, "uz")
+        if not xato and not bir(matn, k):
+            return k, "", til, "uz", ""
+    k, xato = tarj("uz", chet)
+    if xato or bir(matn, k):
+        return j, xato, "", til, ""
+    if "\n" not in matn and SequenceMatcher(None, matn.lower(), k.lower()).ratio() >= 0.7:
+        # "helo" -> "hello": chet so'zi xato yozilgan. "kompyuter" -> "computer" esa o'zbekcha:
+        # uni qaytarib o'girsak, yana o'zi chiqadi
+        u, xato = tarj(chet, "uz", k)
+        if not xato and not bir(k, u) and not bir(matn, u):
+            return u, "", chet, "uz", k
+    return k, "", "uz", chet, ""
+
+
 class Oyna(QWidget):
-    tayyor = pyqtSignal(int, str, str)      # so'rov raqami, tarjima, xato
+    tayyor = pyqtSignal(int, tuple)         # so'rov raqami, avto() natijasi
 
     def __init__(self, cfg):
         super().__init__()
@@ -175,67 +209,66 @@ class Oyna(QWidget):
         QApplication.clipboard().setText(self.chiqish.toPlainText())
         self._xabar("✓ Nusxalandi")
 
-    def tarjima(self, majburiy=""):
-        """majburiy: avto rejimda aniqlangan matn tili (yo'nalish shu tufayli o'zi almashtirildi)."""
+    def _tarjimon(self, manba, til):
+        """Har yo'nalish uchun bitta: keshi saqlanadi."""
+        if (manba, til) not in self.tarjimonlar:
+            c = config.Config(**{**vars(self.cfg), "til": til})
+            c.manba = manba
+            self.tarjimonlar[manba, til] = Tarjimon(c, lambda m: print(m, flush=True), dam_fayli())
+        return self.tarjimonlar[manba, til]
+
+    def tarjima(self):
         matn, manba, til = self._sorov()
         if not matn.strip() or self.ish == (matn, manba, til):  # qayta bosish ketayotgan tarjimani uzmasin
             return
-        if not manba and til == "uz" and filtr.ozbekcha(matn):
-            self._til_qoy(self.boshqa)
-            til, majburiy = self.boshqa, "uz"
         self.bekor.set()
         self.bekor = bekor = threading.Event()
         self.raqam += 1
-        raqam = self.raqam
+        raqam, boshqa = self.raqam, self.boshqa
         self.chiqish.clear()
         if manba == til:
             self.ish = None
             self._yangila()
             self._xabar("⚠ Ikkala til bir xil", True)
             return
-        self.ish, self.boshi, self.majburiy = (matn, manba, til), time.monotonic(), majburiy
+        self.ish, self.boshi = (matn, manba, til), time.monotonic()
         self._xabar("")
         self._yangila()
-        kalit = (manba or majburiy, til)
-        if kalit not in self.tarjimonlar:       # har yo'nalish uchun bitta: keshi saqlanadi
-            c = config.Config(**{**vars(self.cfg), "til": til})
-            c.manba = kalit[0]
-            self.tarjimonlar[kalit] = Tarjimon(c, lambda m: print(m, flush=True), dam_fayli())
-        t = self.tarjimonlar[kalit]
 
         def ish():
             try:
-                j, qoldi = tarjima_qil(t, matn, bekor)
-                xato = (t.xato or "tarjima bo'lmadi") if qoldi else ""
+                if manba:
+                    t = self._tarjimon(manba, til)
+                    j, qoldi = tarjima_qil(t, matn, bekor)
+                    n = (j, (t.xato or "tarjima bo'lmadi") if qoldi else "", "", til, "")
+                else:
+                    n = avto(self._tarjimon, matn, til, boshqa, bekor)
             except Exception as e:
-                j, xato = "", type(e).__name__
+                n = ("", type(e).__name__, "", til, "")
             if not bekor.is_set():
                 try:
-                    self.tayyor.emit(raqam, "" if xato and j == matn else j, xato)
+                    self.tayyor.emit(raqam, n)
                 except RuntimeError:
                     pass        # oyna yopilgan
 
         threading.Thread(target=ish, daemon=True).start()
 
-    def _tayyor(self, raqam, javob, xato):
+    def _tayyor(self, raqam, natija):
         if raqam != self.raqam:
             return
-        matn, manba, til = self.ish
-        self.ish = None
-        ozgarmadi = not xato and filtr.bir_xil(matn, javob)
-        if ozgarmadi and not manba and not self.majburiy:
-            # matn allaqachon shu tilda ekan: teskari yo'nalishda bir marta urinib ko'ramiz
-            self._til_qoy(self.boshqa if til == "uz" else "uz")
-            self.tarjima("uz" if til == "uz" else til)
-            return
-        self.chiqish.setPlainText(javob)
+        javob, xato, aniq, til, imlo = natija
+        matn, self.ish = self.ish[0], None
+        ozgarmadi = filtr.bir_xil(matn, javob)
+        self._til_qoy(til)
+        self.chiqish.setPlainText("" if xato and ozgarmadi else javob)
         self._yangila()
         if xato:
-            self._xabar(("⚠ Bir qismi tarjima bo'lmadi. " if javob else "⚠ ") + xato, True)
+            self._xabar(("⚠ Bir qismi tarjima bo'lmadi. " if self.chiqish.toPlainText() else "⚠ ") + xato, True)
         elif ozgarmadi:
-            self._xabar("⚠ Matn o'zgarmadi. Matn tilini tanlab ko'ring", True)
+            self._xabar("⚠ Matn o'zgarmadi. Imlosini tekshiring yoki tilini tanlang", True)
         else:
-            yon = f"{config.TILLAR[self.majburiy]} → {config.TILLAR[til]}   " if self.majburiy else ""
+            yon = f"“{imlo}” deb tushunildi   " if imlo else \
+                f"{config.TILLAR[aniq]} → {config.TILLAR[til]}   " if aniq else ""
             self._xabar(f"✓ {yon}{time.monotonic() - self.boshi:.1f} s")
 
 

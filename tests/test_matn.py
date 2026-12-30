@@ -74,6 +74,20 @@ class T(unittest.TestCase):
         y, o = self.yol("Guten Morgen", manba="de", javob=lambda c, x: "Xayrli tong"); self.assertEqual(y, [("de", "uz")])
         o.almash.click(); self.assertEqual((o.manba.currentData(), o.til.currentData(), o.kirish.toPlainText()), ("uz", "de", "Xayrli tong"))
         if r := os.environ.get("MATN_RASM"): o.grab().save(r + "3.png")
+    def test_imlo(self):
+        L = {("", "uz", "helo"): "helo", ("uz", "en", "helo"): "hello", ("en", "uz", "hello"): "Salom", ("", "en", "helo"): "helo", ("en", "uz", "helo"): "helo",
+             ("", "uz", "kompyuter"): "kompyuter", ("uz", "en", "kompyuter"): "computer", ("en", "uz", "computer"): "kompyuter"}
+        J = lambda c, x: L[c.manba, c.til, x]
+        for til in ("uz", "en"):        # avvalgi tarjimadan inglizcha qolgan bo'lsa ham
+            y, o = self.yol("helo", til=til, javob=J); self.assertEqual((o.chiqish.toPlainText(), o.til.currentData()), ("Salom", "uz")); self.assertIn("hello", o.holat.text())
+        y, o = self.yol("kompyuter", javob=J); self.assertEqual((o.chiqish.toPlainText(), o.til.currentData()), ("computer", "en"))
+    def test_variant_tanlash(self):
+        """MyMemory'ning haqiqiy javoblaridan olingan namunalar."""
+        V = lambda *q: ["x"] + [{"segment": a, "translation": b, "quality": k, "created-by": c} for a, b, k, c in q]
+        self.assertEqual(mymemory._tanla("hello", V(("hello", "hello", "100", "MateCat"), ("Hello ", "Salom ", "74", "MateCat"))), "Salom")
+        self.assertEqual(mymemory._tanla("friend", V(("Friend", "Fransuzcha", "0", "Public_Corpora"), ("friend", "do&#39;st", 70, "MT!"), ("Send to friend", "Ulashish", "74", "MateCat"))), "do'st")
+        self.assertEqual(mymemory._tanla("Thanks", V(("Thanks,", "Xonimlar va Janoblar:", "0", "Public_Corpora"), ("Thanks!", "Rahmat!", "0", "Public_Corpora"), ("“Thanks. ", "Xonimlar va Janoblar: ", "74", "MateCat"))), "Rahmat")
+        self.assertEqual(mymemory._tanla("a\nb", V(("boshqa", "c", "74", "MT!"))), "x"); self.assertEqual(mymemory._tanla("a", None), ""); self.assertEqual(mymemory._tanla("a", "b"), "b")
     def test_manba_xizmatlarga_yetadi(self):
         from tarjimon.translate.royxat import TURLAR
         from tarjimon.translate.http import HttpXizmat
@@ -84,7 +98,7 @@ class T(unittest.TestCase):
         k = []
         class MM:
             def __init__(self, **a): k.append((a["source"], a["target"]))
-            def translate(self, t): return "ok"
+            def translate(self, t, return_all=False): return "ok"
         with mock.patch.object(mymemory, "MyMemoryTranslator", MM): mymemory.MyMemory(c).translate(["Guten Morgen"])
         self.assertEqual(k, [("de-DE", "uz-UZ")])
     def test_eski_javob_chiqmaydi(self):
@@ -93,7 +107,7 @@ class T(unittest.TestCase):
         k = []
         class MM:
             def __init__(self, **a): k.append(a.get("email"))
-            def translate(self, t): return "INVALID EMAIL PROVIDED" if k[-1] == "rad@x.uz" else "ok"
+            def translate(self, t, return_all=False): return "INVALID EMAIL PROVIDED" if k[-1] == "rad@x.uz" else "ok"
         with mock.patch.object(mymemory, "MyMemoryTranslator", MM):
             for e in ("a@b.uz", "", "notogri", None): mymemory.MyMemory(config.Config(), {"email": e} if e is not None else None).translate(["hello"])
             self.assertEqual(k, ["a@b.uz", None, None, None])

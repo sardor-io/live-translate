@@ -3,6 +3,7 @@
 Faqat butun yozuv lug'atdagi bilan aynan mos kelsa ishlatiladi, gap ichidagi so'zga tegmaydi.
 """
 _MATN = """
+hello=Salom|hi=Salom|thanks=Rahmat|thank you=Rahmat|good morning=Xayrli tong|good evening=Xayrli kech|good night=Xayrli tun|goodbye=Xayr|bye=Xayr|please=Iltimos|sorry=Uzr|welcome=Xush kelibsiz|how are you=Qalaysiz|how are you?=Qalaysiz?|привет=Salom|здравствуйте=Assalomu alaykum|спасибо=Rahmat|пожалуйста=Iltimos|пока=Xayr
 search=Qidirish|search...=Qidirish...|home=Bosh sahifa|back=Orqaga|forward=Oldinga|next=Keyingi|previous=Oldingi
 settings=Sozlamalar|preferences=Sozlamalar|options=Parametrlar|quick settings=Tezkor sozlamalar|general=Umumiy|advanced=Kengaytirilgan
 file=Fayl|edit=Tahrirlash|view=Ko'rinish|go=O'tish|tools=Asboblar|help=Yordam|window=Oyna|about=Dastur haqida|insert=Qo'yish|format=Format
