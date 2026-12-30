@@ -68,7 +68,7 @@ Window {
     component Belgi: Image {
         property string yol
         property string rang: "#3c4257"
-        width: 22; height: 22; sourceSize: Qt.size(44, 44)
+        width: 18; height: 18; sourceSize: Qt.size(44, 44)
         source: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='"
                 + rang.replace("#", "%23") + "' d='" + yol + "'/></svg>"
     }
@@ -77,7 +77,7 @@ Window {
         property alias yol: b.yol
         property string nom
         signal bosildi()
-        width: 44; height: 44; radius: 22
+        width: 36; height: 36; radius: 18
         color: m.pressed ? "#d3dbf5" : m.containsMouse ? "#eef2ff" : "white"
         Accessible.role: Accessible.Button
         Accessible.name: nom
@@ -125,23 +125,23 @@ Window {
     Rectangle {
         id: pill
         y: w.royxat ? karta.height + 8 : 0
-        width: qator.width + 16; height: 60; radius: 30
+        width: qator.width + 12; height: 48; radius: 24
         color: "#e4eafc"
         border.color: "#c3cdec"
         Row {
             id: qator
-            x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+            x: 6; anchors.verticalCenter: parent.verticalCenter; spacing: 6
             Rectangle {
                 id: asosiy
                 objectName: "asosiy"
-                width: ichi.width + 36; height: 44; radius: 22
+                width: ichi.width + 28; height: 36; radius: 18
                 color: w.faol ? (ma.containsMouse ? "#f4f6ff" : "white")
                               : (ma.pressed ? "#1f49b6" : ma.containsMouse ? "#2f62e0" : "#2857d0")
                 Accessible.role: Accessible.Button
                 Accessible.name: yozuv.text
                 Row {
                     id: ichi
-                    anchors.centerIn: parent; spacing: 9
+                    anchors.centerIn: parent; spacing: 7
                     Belgi {
                         anchors.verticalCenter: parent.verticalCenter
                         rang: w.faol ? "#2857d0" : "#ffffff"
@@ -152,7 +152,7 @@ Window {
                         anchors.verticalCenter: parent.verticalCenter
                         text: w.faol ? "Asl matn" : "Tarjima qilish"
                         color: w.faol ? "#2857d0" : "white"
-                        font.pixelSize: 15; font.weight: Font.DemiBold
+                        font.pixelSize: 13; font.weight: Font.DemiBold
                     }
                 }
                 MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true
@@ -161,7 +161,7 @@ Window {
             Rectangle {
                 id: tilTugma
                 objectName: "tilTugma"
-                width: tilIchi.width + 26; height: 44; radius: 22
+                width: tilIchi.width + 22; height: 36; radius: 18
                 color: mb.pressed ? "#d3dbf5" : mb.containsMouse || w.royxat ? "#eef2ff" : "white"
                 Accessible.role: Accessible.Button
                 Accessible.name: "Tarjima tili: " + tilNomi.text
@@ -174,9 +174,9 @@ Window {
                         anchors.verticalCenter: parent.verticalCenter
                         text: { for (const t of w.tillar) if (t.kod === w.til) return t.nom; return w.til }
                         textFormat: Text.PlainText
-                        color: "#3c4257"; font.pixelSize: 15
+                        color: "#3c4257"; font.pixelSize: 13
                     }
-                    Belgi { width: 20; height: 20; anchors.verticalCenter: parent.verticalCenter
+                    Belgi { width: 16; height: 16; anchors.verticalCenter: parent.verticalCenter
                             rotation: w.royxat ? 0 : 180
                             yol: "M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" }
                 }
@@ -205,7 +205,7 @@ Window {
                     anchors.verticalCenter: parent.verticalCenter
                     text: w.holat; textFormat: Text.PlainText
                     color: w.tur === "xato" ? "#b3261e" : "#3c4257"
-                    font.pixelSize: 14
+                    font.pixelSize: 13
                     width: Math.min(implicitWidth, 380); elide: Text.ElideRight
                 }
             }

@@ -14,7 +14,7 @@ class T(unittest.TestCase):
     def bos(self, x, y): QTest.mouseClick(p, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(int(x), int(y)))
     def test_tugmalar(self):
         QTest.qWait(100); w = p.width()
-        self.bos(60, 30); self.bos(w - 134, 30); self.bos(w - 82, 30); self.bos(w - 30, 30)
+        self.bos(50, 24); self.bos(w - 108, 24); self.bos(w - 66, 24); self.bos(w - 24, 24)
         self.assertEqual(n, ["almash", "matn", "sozlama", "chiq"])
     def test_holat(self):
         a = p.width(); o.faol(True); o.holat("Tarjima qilinmoqda... 3/12", "ish"); QTest.qWait(100)
